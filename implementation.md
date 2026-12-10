@@ -980,10 +980,11 @@ Sınıf başına 2000 örnekli uçtan uca deneme koşusunun (`run_deneme.ps1`) a
 
 Deneme (makro F1): CNN3 0.59, EfficientNet-B0 0.76, MobileNetV3-S 0.69, BERT-Tiny 0.87, TF-IDF+LR 0.92. Füzyon ≈ yalnız-URL, bootstrap **ΔF1 %95 GA = [0, 0]** → görüntü dalı katkısız. K1 (QR versiyonu) 0.59 ≈ K2 (URL uzunluğu) 0.62 ≈ CNN3 0.59 → "CNN görsel bilgi değil, kodlama vekili öğreniyor" tezini destekler.
 
-### 16.1 transformers 5.x tokenizer uyumsuzluğu → `load_tokenizer()`
+### 16.1 transformers 5.x uyumsuzluğu → `load_tokenizer()` + `load_seq_classifier()`
 - **Belirti:** `AutoTokenizer.from_pretrained("prajjwal1/bert-tiny")`, **transformers 5.27** altında `Couldn't instantiate the backend tokenizer … need sentencepiece or tiktoken` hatası veriyor. `sentencepiece` **kurulu olsa bile** (0.2.3) oluyor → kök neden eksik paket değil; v5'in yalnızca `vocab.txt` içeren (fast `tokenizer.json`'ı olmayan) eski modellerde slow→fast dönüşümünü yapamaması.
 - **Düzeltme:** `src/data` değil `src/train/common.py` içinde sürümden bağımsız `load_tokenizer(ckpt)`: önce `AutoTokenizer`, başarısız olursa `BertTokenizerFast` (WordPiece'i doğrudan `vocab.txt`'ten kurar). DeBERTa-v3 / ModernBERT kendi `tokenizer.json`'ını getirdiği için ilk denemede geçer; yalnızca BERT ailesinde yedeğe düşülür. Yedek de patlarsa **özgün hata yeniden fırlatılır** (yanlış tokenizer sessizce dönmez).
-- **Kullanan:** `src/train/url.py` (U1–U3, K3) ve `scripts/08_checks.py` (token_p99). Böylece §15.6'daki 7. kontrol artık hata vermez ve temiz/ön-belleksiz bir ortamda URL eğitimi (step 10) güvenle çalışır.
+- **Aynı sorun modelde:** `AutoModelForSequenceClassification.from_pretrained("prajjwal1/bert-tiny")` de aynı eksik config yüzünden `Unrecognized model … model_type key` hatası veriyor (tokenizer geçtikten *sonra*, model yüklenirken). `load_seq_classifier(ckpt, num_labels)` aynı deseni uygular: `AutoModel` başarısız olursa `BertConfig`/`BertForSequenceClassification` ile doğrudan `config.json`'dan yükler.
+- **Kullanan:** `src/train/url.py` (U1–U3, K3; **hem tokenizer hem model** artık common.py'den) ve `scripts/08_checks.py` (yalnız token_p99). Böylece §15.6'daki 7. kontrol artık hata vermez ve temiz/ön-belleksiz bir ortamda URL eğitimi (step 10) güvenle çalışır.
 - requirements.txt zaten `transformers>=4.48` diyor; sürümü sabitlemek yerine **kod seviyesinde dayanıklılık** tercih edildi (çalışan kurulumu bozmamak için).
 
 ### 16.2 GPU'da torch CPU-wheel otomatik onarımı (`run_all.ps1`)
