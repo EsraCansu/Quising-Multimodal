@@ -115,9 +115,23 @@ if (-not $SkipInstall -and -not $ShowResultsOnly) {
     }
 }
 
-$cudaOk = ""
-try { $ErrorActionPreference = "Continue"; $cudaOk = & $Py -c "import torch; print(torch.cuda.is_available())" 2>$null } catch { } finally { $ErrorActionPreference = "Stop" }
-if ("$cudaOk".Trim() -ne "True") {
+function Test-Cuda {
+    $ok = ""
+    try { $ErrorActionPreference = "Continue"; $ok = & $Py -c "import torch; print(torch.cuda.is_available())" 2>$null } catch { } finally { $ErrorActionPreference = "Stop" }
+    return ("$ok".Trim() -eq "True")
+}
+
+$cudaOk = Test-Cuda
+if (-not $cudaOk -and $hasGpu -and -not $SkipInstall -and -not $ShowResultsOnly) {
+    # GPU var ama kurulu torch CPU-only (orn. +cpu wheel): dogru CUDA wheel'i ile yeniden kur.
+    # Tam veri kosusu CPU'da pratik degildir; bu onarim marker'a bakmaksizin calisir.
+    $idx = if ($TorchIndexUrl) { $TorchIndexUrl } else { "https://download.pytorch.org/whl/cu128" }
+    Write-Info "GPU bulundu fakat torch CUDA goremiyor; CUDA'li torch yeniden kuruluyor (index: $idx)" "Yellow"
+    & $Py -m pip install --upgrade --force-reinstall torch torchvision --index-url $idx
+    if ($LASTEXITCODE -ne 0) { Write-Info "CUDA'li torch kurulumu basarisiz; -TorchIndexUrl ile baska CUDA surumu verin (orn. .../whl/cu126)." "Red" }
+    $cudaOk = Test-Cuda
+}
+if (-not $cudaOk) {
     Write-Info "UYARI: PyTorch CUDA goremiyor -> egitim CPU'da cok yavas olur. NVIDIA surucusunu ve torch CUDA wheel'ini kontrol edin." "Yellow"
 } else {
     Write-Info "CUDA kullanilabilir." "Green"

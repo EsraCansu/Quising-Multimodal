@@ -8,12 +8,12 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 from sklearn.metrics import average_precision_score
-from transformers import (AutoModelForSequenceClassification, AutoTokenizer, DataCollatorWithPadding,
+from transformers import (AutoModelForSequenceClassification, DataCollatorWithPadding,
                           Trainer, TrainingArguments)
 
 from ..config import load_cfg, set_seed
 from ..eval.metrics import best_f1_threshold, report
-from .common import SPLITS, Timer, load_data, save_preds, write_json
+from .common import SPLITS, Timer, load_data, load_tokenizer, save_preds, write_json
 
 
 class UrlDS(Dataset):
@@ -62,7 +62,7 @@ def main(a):
     if a.max_train:
         tr = tr.sample(min(a.max_train, len(tr)), random_state=a.seed)
     va = df[df.split == "val_A"]
-    tok = AutoTokenizer.from_pretrained(mc["ckpt"])
+    tok = load_tokenizer(mc["ckpt"])
     lens = [len(x) for x in tok(tr[col].tolist()[:50000], truncation=False)["input_ids"]]
     p99 = int(np.percentile(lens, 99))
     print(f"[{name}] train={len(tr)} token uzunluğu p99={p99} (max_len={mc['max_len']})"

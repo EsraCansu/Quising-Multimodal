@@ -64,8 +64,8 @@ def main(a):
     res["label_shuffle"] = {"test_pr_auc": float(average_precision_score(ye.numpy(), pe)), "pos_rate": float(ye.mean())}
     # 7) token p99
     try:
-        from transformers import AutoTokenizer
-        tok = AutoTokenizer.from_pretrained(cfg["models"]["bert_tiny"]["ckpt"])
+        from src.train.common import load_tokenizer
+        tok = load_tokenizer(cfg["models"]["bert_tiny"]["ckpt"])
         lens = [len(x) for x in tok(df[df.split == "train"][cfg["data"]["url_column"]].tolist()[:50000])["input_ids"]]
         res["token_p99"] = int(np.percentile(lens, 99))
     except Exception as e:

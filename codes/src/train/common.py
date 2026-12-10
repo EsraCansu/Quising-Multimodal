@@ -45,6 +45,30 @@ def load_preds(cfg, name, seed, split):
     return pd.read_parquet(cfg["_paths"].preds / f"{name}_s{seed}_{split}.parquet")
 
 
+def load_tokenizer(ckpt):
+    """URL Transformer tokenizer'ını transformers sürümünden bağımsız yükler.
+
+    transformers 5.x, yalnızca ``vocab.txt`` içeren eski BERT modellerinde
+    (ör. ``prajjwal1/bert-tiny``) slow->fast dönüşümünü yapamayıp
+    "Couldn't instantiate the backend tokenizer ..." hatası veriyor. Bu durumda
+    somut ``BertTokenizerFast`` WordPiece modelini doğrudan ``vocab.txt``'ten kurar.
+    DeBERTa-v3 / ModernBERT kendi ``tokenizer.json``'ını getirdiği için
+    ``AutoTokenizer`` ilk denemede çalışır; yalnızca gerçek bir BERT modelinde
+    yedeğe düşülür, aksi hâlde özgün hata yeniden fırlatılır."""
+    from transformers import AutoTokenizer
+    try:
+        return AutoTokenizer.from_pretrained(ckpt)
+    except Exception as primary:
+        # Yedek yalnızca WordPiece/vocab.txt tabanlı BERT modellerinde başarılı olur;
+        # başka bir model (DeBERTa/ModernBERT zaten ilk denemede geçer) burada da
+        # patlarsa özgün hata yeniden fırlatılır, yanlış tokenizer sessizce dönmez.
+        try:
+            from transformers import BertTokenizerFast
+            return BertTokenizerFast.from_pretrained(ckpt)
+        except Exception:
+            raise primary
+
+
 def write_json(path, obj):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(obj, indent=2, ensure_ascii=False, default=float), encoding="utf-8")
