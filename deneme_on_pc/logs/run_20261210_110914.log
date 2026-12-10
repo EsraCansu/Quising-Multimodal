@@ -1,0 +1,25 @@
+﻿[11:09:14] Python: C:\esra\quising\.venv\Scripts\python.exe  (surum 3.11)
+[11:09:14] Paketler daha once kurulmus (atlaniyor; yeniden kurmak icin -Force).
+[11:09:17] UYARI: PyTorch CUDA goremiyor -> egitim CPU'da cok yavas olur. NVIDIA surucusunu ve torch CUDA wheel'ini kontrol edin.
+[11:09:17] Calisma config'i: C:\esra\quising\deneme\run_config.yaml
+[11:09:17]   raw_qr=C:\esra\quising\qr_codes
+[11:09:17]   raw_url_csv=C:\esra\quising\URL_DATASET_STRING_ONLY\url_benign_malicious_file.csv
+[11:09:17]   work=C:\esra\quising\deneme
+[11:09:17] DENEME modu: sinif basina 2000 ornek, TAM pipeline/parametreler. Cikti: C:\esra\quising\deneme
+[11:09:17] ATLA  [00_check_env] Ortam kontrolu (daha once tamamlandi)
+[11:09:17] ATLA  [01_audit] Ham veri denetimi (daha once tamamlandi)
+[11:09:17] ATLA  [02_index] Indeks (sample_id, zip uyesi) (daha once tamamlandi)
+[11:09:17] ATLA  [03_decode] QR decode (uzun surer) (daha once tamamlandi)
+[11:09:17] ATLA  [04_build] URL sutunlari + dedup (daha once tamamlandi)
+[11:09:17] ATLA  [05_split] eTLD+1 grup bolme (daha once tamamlandi)
+[11:09:17] ATLA  [06_cache] Goruntu onbellegi (~47.5 GB) (daha once tamamlandi)
+[11:09:17] ATLA  [07_checks] Egitim oncesi kontroller (daha once tamamlandi)
+[11:09:17] ATLA  [08_img_cnn3] E1 goruntu modeli: cnn3 (daha once tamamlandi)
+[11:09:17] ATLA  [08_img_mnv3s] E1 goruntu modeli: mnv3s (daha once tamamlandi)
+[11:09:17] ATLA  [08_img_effb0] E1 goruntu modeli: effb0 (daha once tamamlandi)
+[11:09:17] ATLA  [09_tfidf_lr] E2 TF-IDF + LR (daha once tamamlandi)
+[11:09:17] ======================================================================
+[11:09:17] BASLA [10_url_bert_tiny] E2 URL modeli: bert_tiny
+[11:09:17]   > python -m src.train.url --model bert_tiny --seed 42 --config C:\esra\quising\deneme\run_config.yaml
+[11:09:26] HATA  [10_url_bert_tiny] cikis kodu 1  (log: C:\esra\quising\deneme\logs\10_url_bert_tiny.log)
+[11:09:26] Sorunu giderip betigi tekrar calistirin; tamamlanan adimlar atlanir.

@@ -1,0 +1,58 @@
+PS C:\esra\quising> (Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned) ; (& c:\esra\quising\.venv\Scripts\Activate.ps1)
+(.venv) PS C:\esra\quising> powershell -ExecutionPolicy Bypass -File .\run_deneme.ps1                                                          
+
+==================== DENEME ====================
+ Sinif basina ornek : 2000  (toplam ~4000 QR)
+ Calisma klasoru    : C:\esra\quising\deneme
+ Kod/parametreler   : TAM deneyle ayni (kuculmez)
+================================================
+
+[08:47:28] Python: C:\esra\quising\.venv\Scripts\python.exe  (surum 3.11)
+[08:47:28] Paketler daha once kurulmus (atlaniyor; yeniden kurmak icin -Force).
+[08:48:25] CUDA kullanilabilir.
+[08:48:25] Calisma config'i: C:\esra\quising\deneme\run_config.yaml
+[08:48:25]   raw_qr=C:\esra\quising\qr_codes
+[08:48:25]   raw_url_csv=C:\esra\quising\URL_DATASET_STRING_ONLY\url_benign_malicious_file.csv
+[08:48:25]   work=C:\esra\quising\deneme
+C:\esra\quising\run_all.ps1 : Cannot convert the "System.Object[]" value of type "System.Object[]" to type "System.Int32".
+At C:\esra\quising\run_deneme.ps1:38 char:1
++ & $RunAll -WorkDir $WorkDir -Limit $PerClass @Rest
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidArgument: (:) [run_all.ps1], RuntimeException
+    + FullyQualifiedErrorId : ConvertToFinalInvalidCastException,run_all.ps1
+ 
+(.venv) PS C:\esra\quising> 
+ *  History restored 
+
+PS C:\esra\quising> (Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned) ; (& c:\esra\quising\.venv\Scripts\Activate.ps1)
+(.venv) PS C:\esra\quising> powershell -ExecutionPolicy Bypass -File .\run_deneme.ps1                                                          
+
+==================== DENEME ====================
+ Sinif basina ornek : 2000  (toplam ~4000 QR)
+ Calisma klasoru    : C:\esra\quising\deneme
+ Kod/parametreler   : TAM deneyle ayni (kuculmez)
+================================================
+
+No Python at '"C:\Users\esracansu\AppData\Local\Programs\Python\Python311\python.exe'
+[16:27:46] Python: C:\esra\quising\.venv\Scripts\python.exe  (surum )
+[16:27:46] UYARI: Proje Python 3.10-3.12 icin yazildi (3.11 onerilir). Mevcut: 
+[16:27:46] Paketler daha once kurulmus (atlaniyor; yeniden kurmak icin -Force).
+[16:27:46] UYARI: PyTorch CUDA goremiyor -> egitim CPU'da cok yavas olur. NVIDIA surucusunu ve torch CUDA wheel'ini kontrol edin.
+[16:27:46] Calisma config'i: C:\esra\quising\deneme\run_config.yaml
+[16:27:46]   raw_qr=C:\esra\quising\qr_codes
+[16:27:46]   raw_url_csv=C:\esra\quising\URL_DATASET_STRING_ONLY\url_benign_malicious_file.csv
+[16:27:46]   work=C:\esra\quising\deneme
+[16:27:47] DENEME modu: sinif basina 2000 ornek, TAM pipeline/parametreler. Cikti: C:\esra\quising\deneme
+[16:27:47] ATLA  [00_check_env] Ortam kontrolu (daha once tamamlandi)
+[16:27:47] ATLA  [01_audit] Ham veri denetimi (daha once tamamlandi)
+[16:27:47] ATLA  [02_index] Indeks (sample_id, zip uyesi) (daha once tamamlandi)
+[16:27:47] ATLA  [03_decode] QR decode (uzun surer) (daha once tamamlandi)
+[16:27:47] ATLA  [04_build] URL sutunlari + dedup (daha once tamamlandi)
+[16:27:47] ATLA  [05_split] eTLD+1 grup bolme (daha once tamamlandi)
+[16:27:47] ATLA  [06_cache] Goruntu onbellegi (~47.5 GB) (daha once tamamlandi)
+[16:27:47] ======================================================================
+[16:27:47] BASLA [07_checks] Egitim oncesi kontroller
+[16:27:47]   > python -m scripts.08_checks --config C:\esra\quising\deneme\run_config.yaml
+No Python at '"C:\Users\esracansu\AppData\Local\Programs\Python\Python311\python.exe'
+[16:27:47] HATA  [07_checks] cikis kodu 103  (log: C:\esra\quising\deneme\logs\07_checks.log)
+[16:27:47] Sorunu giderip betigi tekrar calistirin; tamamlanan adimlar atlanir.

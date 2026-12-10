@@ -1,0 +1,8 @@
+﻿[20:37:36] Sanal ortam olusturuluyor: C:\esra\quising\.venv  (python: py -3.11)
+[20:37:46] Python: C:\esra\quising\.venv\Scripts\python.exe  (surum 3.11)
+[20:37:46] pip guncelleniyor ve paketler kuruluyor (torch index: https://download.pytorch.org/whl/cu128)
+[20:43:26] CUDA kullanilabilir.
+[20:43:26] Calisma config'i: C:\esra\quising\deneme\run_config.yaml
+[20:43:26]   raw_qr=C:\esra\quising\qr_codes
+[20:43:26]   raw_url_csv=C:\esra\quising\URL_DATASET_STRING_ONLY\url_benign_malicious_file.csv
+[20:43:26]   work=C:\esra\quising\deneme

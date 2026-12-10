@@ -1,0 +1,28 @@
+# === Sanal ortamlar / Python ===
+.venv/
+.venv_py314_blocked/
+__pycache__/
+*.pyc
+*.pyo
+
+# === Ham veri setleri (buyuk, VCS'e girmez) ===
+qr_codes/
+URL_DATASET_STRING_ONLY/
+2602.09015v3.pdf
+
+# === Yerel tam-veri calisma klasoru (deneme sonuclari deneme_on_pc'de) ===
+deneme/
+
+# === Turetilmis goruntu onbellegi (yeniden uretilebilir memmap) ===
+deneme_on_pc/cache/
+*.npy
+*.u8
+*.memmap
+
+# === Egitim ara checkpoint'leri (optimizer durumlari; best/ tutulur) ===
+deneme_on_pc/outputs/ckpt/*/trainer/
+deneme_on_pc/outputs/tb/
+
+# === OS / editor ===
+.DS_Store
+Thumbs.db

@@ -1,0 +1,59 @@
+﻿[11:12:12] Python: C:\esra\quising\.venv\Scripts\python.exe  (surum 3.11)
+[11:12:12] Paketler daha once kurulmus (atlaniyor; yeniden kurmak icin -Force).
+[11:12:15] UYARI: PyTorch CUDA goremiyor -> egitim CPU'da cok yavas olur. NVIDIA surucusunu ve torch CUDA wheel'ini kontrol edin.
+[11:12:15] Calisma config'i: C:\esra\quising\deneme\run_config.yaml
+[11:12:15]   raw_qr=C:\esra\quising\qr_codes
+[11:12:15]   raw_url_csv=C:\esra\quising\URL_DATASET_STRING_ONLY\url_benign_malicious_file.csv
+[11:12:15]   work=C:\esra\quising\deneme
+[11:12:15] DENEME modu: sinif basina 2000 ornek, TAM pipeline/parametreler. Cikti: C:\esra\quising\deneme
+[11:12:15] ATLA  [00_check_env] Ortam kontrolu (daha once tamamlandi)
+[11:12:15] ATLA  [01_audit] Ham veri denetimi (daha once tamamlandi)
+[11:12:15] ATLA  [02_index] Indeks (sample_id, zip uyesi) (daha once tamamlandi)
+[11:12:15] ATLA  [03_decode] QR decode (uzun surer) (daha once tamamlandi)
+[11:12:15] ATLA  [04_build] URL sutunlari + dedup (daha once tamamlandi)
+[11:12:15] ATLA  [05_split] eTLD+1 grup bolme (daha once tamamlandi)
+[11:12:15] ATLA  [06_cache] Goruntu onbellegi (~47.5 GB) (daha once tamamlandi)
+[11:12:15] ATLA  [07_checks] Egitim oncesi kontroller (daha once tamamlandi)
+[11:12:15] ATLA  [08_img_cnn3] E1 goruntu modeli: cnn3 (daha once tamamlandi)
+[11:12:15] ATLA  [08_img_mnv3s] E1 goruntu modeli: mnv3s (daha once tamamlandi)
+[11:12:15] ATLA  [08_img_effb0] E1 goruntu modeli: effb0 (daha once tamamlandi)
+[11:12:15] ATLA  [09_tfidf_lr] E2 TF-IDF + LR (daha once tamamlandi)
+[11:12:15] ======================================================================
+[11:12:15] BASLA [10_url_bert_tiny] E2 URL modeli: bert_tiny
+[11:12:15]   > python -m src.train.url --model bert_tiny --seed 42 --config C:\esra\quising\deneme\run_config.yaml
+[11:13:06] BITTI [10_url_bert_tiny] E2 URL modeli: bert_tiny  (00:00:50)
+[11:13:06] ======================================================================
+[11:13:06] BASLA [11_controls] K1/K2/K4 kisayol kontrolleri
+[11:13:06]   > python -m src.train.controls --seed 42 --k4-models cnn3 mnv3s effb0 --config C:\esra\quising\deneme\run_config.yaml
+[11:13:11] BITTI [11_controls] K1/K2/K4 kisayol kontrolleri  (00:00:05)
+[11:13:11] ======================================================================
+[11:13:11] BASLA [12_url_k3] K3 semasiz URL (bert_tiny)
+[11:13:11]   > python -m src.train.url --model bert_tiny --seed 42 --column url_noscheme --config C:\esra\quising\deneme\run_config.yaml
+[11:13:58] BITTI [12_url_k3] K3 semasiz URL (bert_tiny)  (00:00:46)
+[11:13:58] ======================================================================
+[11:13:58] BASLA [13_fusion] E3/E6 fuzyon
+[11:13:58]   > python -m src.fusion.run --img cnn3 --url bert_tiny --seed 42 --config C:\esra\quising\deneme\run_config.yaml
+[11:14:09] BITTI [13_fusion] E3/E6 fuzyon  (00:00:11)
+[11:14:09] ======================================================================
+[11:14:09] BASLA [14_bootstrap] Bootstrap %95 GA
+[11:14:09]   > python -m src.eval.bootstrap --img cnn3 --url bert_tiny --fusion soft_voting --seed 42 --config C:\esra\quising\deneme\run_config.yaml
+[11:14:19] BITTI [14_bootstrap] Bootstrap %95 GA  (00:00:10)
+[11:14:19] ======================================================================
+[11:14:19] BASLA [15_tfidf_rand] E4 rastgele bolme (alan adi sizintisi)
+[11:14:19]   > python -m src.train.tfidf_lr --split random --seed 42 --config C:\esra\quising\deneme\run_config.yaml
+[11:14:26] BITTI [15_tfidf_rand] E4 rastgele bolme (alan adi sizintisi)  (00:00:06)
+[11:14:26] ======================================================================
+[11:14:26] BASLA [16_robustness] E5 bozulma dayanikliligi
+[11:14:26]   > python -m src.robustness.run --img cnn3 --url bert_tiny --seed 42 --subset 20000 --config C:\esra\quising\deneme\run_config.yaml
+[11:16:37] BITTI [16_robustness] E5 bozulma dayanikliligi  (00:02:10)
+[11:16:37] ======================================================================
+[11:16:37] SONUC OZETI
+[11:16:38] Sonuclarin yeri:
+[11:16:38]   Ozet tablo     : C:\esra\quising\deneme\outputs\results_summary.csv  (+ results_summary.txt)
+[11:16:38]   Metrikler      : C:\esra\quising\deneme\outputs\metrics   (*.json, e5_*.csv, bootstrap_*.json)
+[11:16:38]   Modeller       : C:\esra\quising\deneme\outputs\ckpt      (goruntu: *.pt, URL: <model>_s42\best)
+[11:16:38]   Tahminler      : C:\esra\quising\deneme\outputs\preds     (*.parquet)
+[11:16:38]   Grafikler      : C:\esra\quising\deneme\outputs\figures   (qr_grid.png, e5_curves.png)
+[11:16:38]   Loglar         : C:\esra\quising\deneme\logs
+[11:16:38]   TensorBoard    : "C:\esra\quising\.venv\Scripts\python.exe" -m tensorboard.main --logdir "C:\esra\quising\deneme\outputs\tb"
+[11:16:38] Toplam sure: 00:04:23

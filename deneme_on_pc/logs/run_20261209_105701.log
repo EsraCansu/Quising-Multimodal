@@ -1,0 +1,40 @@
+﻿[10:57:01] Sanal ortam olusturuluyor: C:\Proje\kodlar\quising\.venv  (python: C:\Users\esracansu\AppData\Local\Programs\Python\Python311\python.exe)
+[10:57:14] Python: C:\Proje\kodlar\quising\.venv\Scripts\python.exe  (surum 3.11)
+[10:57:14] pip guncelleniyor ve paketler kuruluyor (torch index: https://download.pytorch.org/whl/cpu)
+[11:04:25] UYARI: PyTorch CUDA goremiyor -> egitim CPU'da cok yavas olur. NVIDIA surucusunu ve torch CUDA wheel'ini kontrol edin.
+[11:04:25] Calisma config'i: C:\Proje\kodlar\quising\deneme\run_config.yaml
+[11:04:25]   raw_qr=C:\Proje\kodlar\quising\qr_codes
+[11:04:25]   raw_url_csv=C:\Proje\kodlar\quising\URL_DATASET_STRING_ONLY\url_benign_malicious_file.csv
+[11:04:25]   work=C:\Proje\kodlar\quising\deneme
+[11:04:26] DENEME modu: sinif basina 2000 ornek, TAM pipeline/parametreler. Cikti: C:\Proje\kodlar\quising\deneme
+[11:04:26] ======================================================================
+[11:04:26] BASLA [00_check_env] Ortam kontrolu
+[11:04:26]   > python -m scripts.check_env --config C:\Proje\kodlar\quising\deneme\run_config.yaml
+[11:04:43] BITTI [00_check_env] Ortam kontrolu  (00:00:17)
+[11:04:43] ======================================================================
+[11:04:43] BASLA [01_audit] Ham veri denetimi
+[11:04:43]   > python -m scripts.00_audit --config C:\Proje\kodlar\quising\deneme\run_config.yaml
+[11:05:45] BITTI [01_audit] Ham veri denetimi  (00:01:02)
+[11:05:45] ======================================================================
+[11:05:45] BASLA [02_index] Indeks (sample_id, zip uyesi)
+[11:05:45]   > python -m scripts.01_index --limit 2000 --config C:\Proje\kodlar\quising\deneme\run_config.yaml
+[11:06:18] BITTI [02_index] Indeks (sample_id, zip uyesi)  (00:00:32)
+[11:06:18] ======================================================================
+[11:06:18] BASLA [03_decode] QR decode (uzun surer)
+[11:06:18]   > python -m scripts.02_decode --workers 15 --config C:\Proje\kodlar\quising\deneme\run_config.yaml
+[11:07:08] BITTI [03_decode] QR decode (uzun surer)  (00:00:49)
+[11:07:08] ======================================================================
+[11:07:08] BASLA [04_build] URL sutunlari + dedup
+[11:07:08]   > python -m scripts.03_build --config C:\Proje\kodlar\quising\deneme\run_config.yaml
+[11:07:17] BITTI [04_build] URL sutunlari + dedup  (00:00:09)
+[11:07:17] ======================================================================
+[11:07:17] BASLA [05_split] eTLD+1 grup bolme
+[11:07:17]   > python -m scripts.06_split --seed 42 --config C:\Proje\kodlar\quising\deneme\run_config.yaml
+[11:07:21] BITTI [05_split] eTLD+1 grup bolme  (00:00:03)
+[11:07:21] ======================================================================
+[11:07:21] BASLA [06_cache] Goruntu onbellegi (~47.5 GB)
+[11:07:21]   > python -m scripts.07_cache_images --size 224 --config C:\Proje\kodlar\quising\deneme\run_config.yaml
+[11:09:21] BITTI [06_cache] Goruntu onbellegi (~47.5 GB)  (00:02:00)
+[11:09:22] ======================================================================
+[11:09:22] BASLA [07_checks] Egitim oncesi kontroller
+[11:09:22]   > python -m scripts.08_checks --config C:\Proje\kodlar\quising\deneme\run_config.yaml

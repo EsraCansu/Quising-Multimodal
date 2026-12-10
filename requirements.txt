@@ -1,0 +1,46 @@
+# QR + URL Çok Modlu Quishing Tespiti — bağımlılıklar
+# Python 3.11 önerilir (3.10–3.12 desteklenir).
+#
+# ÖNEMLİ: PyTorch'u bu dosyadan ÖNCE, CUDA'lı wheel ile kurun
+# (güncel komutu https://pytorch.org/get-started/locally/ adresinden doğrulayın):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+# Ardından:
+#   pip install -r requirements.txt
+#   pip freeze > requirements.lock
+
+# --- Derin öğrenme ---
+torch>=2.3
+torchvision>=0.18
+
+# --- Veri işleme ---
+numpy>=1.26,<3
+pandas>=2.1
+pyarrow>=15.0
+pyyaml>=6.0
+tqdm>=4.66
+tldextract>=5.1          # eTLD+1 (çevrimdışı suffix listesiyle kullanılır)
+ftfy>=6.2                # mojibake düzeltme (yedek yöntem)
+
+# --- QR okuma / görüntü ---
+# DİKKAT: opencv-python ile AYNI ANDA kurmayın; wechat_qrcode yalnızca contrib paketinde var.
+opencv-contrib-python>=4.9
+zxing-cpp>=2.2
+pillow>=10.2
+
+# --- Klasik ML, metrikler, istatistik ---
+scikit-learn>=1.4        # StratifiedGroupKFold, TF-IDF, LogisticRegression
+scipy>=1.11
+
+# --- Transformer (URL modelleri) ---
+transformers>=4.48       # ModernBERT için en az 4.48
+accelerate>=0.30
+sentencepiece>=0.2       # DeBERTa-v3 tokenizer
+protobuf>=4.25
+
+# --- Görselleştirme / kayıt ---
+matplotlib>=3.8
+tensorboard>=2.16
+
+# --- Notebook ---
+nbformat>=5.9
+ipykernel>=6.29

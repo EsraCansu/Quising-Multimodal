@@ -1,0 +1,15 @@
+{
+  "tensor": {
+    "min": 0.0,
+    "max": 1.0,
+    "mean": 0.6837270259857178,
+    "nan": false,
+    "blank_images": 0
+  },
+  "overfit_final_loss": 0.002892337739467621,
+  "label_shuffle": {
+    "test_pr_auc": 0.6162881723803132,
+    "pos_rate": 0.5
+  },
+  "token_p99": "hata: Couldn't instantiate the backend tokenizer from one of: \n(1) a `tokenizers` library serialization file, \n(2) a slow tokenizer instance to convert or \n(3) an equivalent slow tokenizer class to instantiate and convert. \nYou need to have sentencepiece or tiktoken installed to convert a slow tokenizer to a fast one."
+}

@@ -1,0 +1,40 @@
+﻿[17:00:41] Python: C:\esra\quising\.venv\Scripts\python.exe  (surum 3.11)
+[17:00:41] Paketler daha once kurulmus (atlaniyor; yeniden kurmak icin -Force).
+[17:00:44] UYARI: PyTorch CUDA goremiyor -> egitim CPU'da cok yavas olur. NVIDIA surucusunu ve torch CUDA wheel'ini kontrol edin.
+[17:00:44] Calisma config'i: C:\esra\quising\deneme\run_config.yaml
+[17:00:44]   raw_qr=C:\esra\quising\qr_codes
+[17:00:44]   raw_url_csv=C:\esra\quising\URL_DATASET_STRING_ONLY\url_benign_malicious_file.csv
+[17:00:44]   work=C:\esra\quising\deneme
+[17:00:44] DENEME modu: sinif basina 2000 ornek, TAM pipeline/parametreler. Cikti: C:\esra\quising\deneme
+[17:00:44] ATLA  [00_check_env] Ortam kontrolu (daha once tamamlandi)
+[17:00:44] ATLA  [01_audit] Ham veri denetimi (daha once tamamlandi)
+[17:00:44] ATLA  [02_index] Indeks (sample_id, zip uyesi) (daha once tamamlandi)
+[17:00:44] ATLA  [03_decode] QR decode (uzun surer) (daha once tamamlandi)
+[17:00:44] ATLA  [04_build] URL sutunlari + dedup (daha once tamamlandi)
+[17:00:44] ATLA  [05_split] eTLD+1 grup bolme (daha once tamamlandi)
+[17:00:44] ATLA  [06_cache] Goruntu onbellegi (~47.5 GB) (daha once tamamlandi)
+[17:00:44] ======================================================================
+[17:00:44] BASLA [07_checks] Egitim oncesi kontroller
+[17:00:44]   > python -m scripts.08_checks --config C:\esra\quising\deneme\run_config.yaml
+[17:08:33] BITTI [07_checks] Egitim oncesi kontroller  (00:07:48)
+[17:08:33] ======================================================================
+[17:08:33] BASLA [08_img_cnn3] E1 goruntu modeli: cnn3
+[17:08:33]   > python -m src.train.image --model cnn3 --seed 42 --config C:\esra\quising\deneme\run_config.yaml
+[17:17:27] BITTI [08_img_cnn3] E1 goruntu modeli: cnn3  (00:08:54)
+[17:17:27] ======================================================================
+[17:17:27] BASLA [08_img_mnv3s] E1 goruntu modeli: mnv3s
+[17:17:27]   > python -m src.train.image --model mnv3s --seed 42 --config C:\esra\quising\deneme\run_config.yaml
+[17:24:23] BITTI [08_img_mnv3s] E1 goruntu modeli: mnv3s  (00:06:55)
+[17:24:23] ======================================================================
+[17:24:23] BASLA [08_img_effb0] E1 goruntu modeli: effb0
+[17:24:23]   > python -m src.train.image --model effb0 --seed 42 --config C:\esra\quising\deneme\run_config.yaml
+[17:40:43] BITTI [08_img_effb0] E1 goruntu modeli: effb0  (00:16:20)
+[17:40:43] ======================================================================
+[17:40:43] BASLA [09_tfidf_lr] E2 TF-IDF + LR
+[17:40:43]   > python -m src.train.tfidf_lr --seed 42 --config C:\esra\quising\deneme\run_config.yaml
+[17:40:50] BITTI [09_tfidf_lr] E2 TF-IDF + LR  (00:00:06)
+[17:40:50] ======================================================================
+[17:40:50] BASLA [10_url_bert_tiny] E2 URL modeli: bert_tiny
+[17:40:50]   > python -m src.train.url --model bert_tiny --seed 42 --config C:\esra\quising\deneme\run_config.yaml
+[17:40:58] HATA  [10_url_bert_tiny] cikis kodu 1  (log: C:\esra\quising\deneme\logs\10_url_bert_tiny.log)
+[17:40:58] Sorunu giderip betigi tekrar calistirin; tamamlanan adimlar atlanir.

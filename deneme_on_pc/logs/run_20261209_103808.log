@@ -1,0 +1,18 @@
+﻿[10:38:08] Python: C:\Proje\kodlar\quising\.venv\Scripts\python.exe  (surum 3.14)
+[10:38:08] UYARI: Proje Python 3.10-3.12 icin yazildi (3.11 onerilir). Mevcut: 3.14
+[10:38:08] Paketler daha once kurulmus (atlaniyor; yeniden kurmak icin -Force).
+[10:38:10] UYARI: PyTorch CUDA goremiyor -> egitim CPU'da cok yavas olur. NVIDIA surucusunu ve torch CUDA wheel'ini kontrol edin.
+[10:38:10] Calisma config'i: C:\Proje\kodlar\quising\deneme\run_config.yaml
+[10:38:10]   raw_qr=C:\Proje\kodlar\quising\qr_codes
+[10:38:10]   raw_url_csv=C:\Proje\kodlar\quising\URL_DATASET_STRING_ONLY\url_benign_malicious_file.csv
+[10:38:10]   work=C:\Proje\kodlar\quising\deneme
+[10:38:10] DENEME modu: sinif basina 2000 ornek, TAM pipeline/parametreler. Cikti: C:\Proje\kodlar\quising\deneme
+[10:38:10] ======================================================================
+[10:38:10] BASLA [00_check_env] Ortam kontrolu
+[10:38:10]   > python -m scripts.check_env --config C:\Proje\kodlar\quising\deneme\run_config.yaml
+[10:38:59] BITTI [00_check_env] Ortam kontrolu  (00:00:49)
+[10:38:59] ======================================================================
+[10:38:59] BASLA [01_audit] Ham veri denetimi
+[10:38:59]   > python -m scripts.00_audit --config C:\Proje\kodlar\quising\deneme\run_config.yaml
+[10:39:01] HATA  [01_audit] cikis kodu 1  (log: C:\Proje\kodlar\quising\deneme\logs\01_audit.log)
+[10:39:01] Sorunu giderip betigi tekrar calistirin; tamamlanan adimlar atlanir.

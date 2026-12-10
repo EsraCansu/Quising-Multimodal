@@ -1,0 +1,70 @@
+# Tüm betikler (scripts/, src/) parametreleri YALNIZCA bu dosyadan okur -> tutarlılık.
+# Kaynak etiketleri implementation.md ile aynıdır: yazar / öneri / makale / [biz].
+seed: 42                      # bölme, bootstrap, bozulmalar (§7.3)
+seeds: [42, 43, 44]           # model eğitimi için çoklu seed (§7.3)
+
+paths:
+  raw_qr: D:/qr_codes                                              # QR_All_benign.zip, QR_All_Malicious.zip
+  raw_url_csv: D:/URL_DATASET_STRING_ONLY/url_benign_malicious_file.csv
+  work: D:/codes/work                                              # interim/ processed/ cache/ splits/ outputs/  (env QUISHING_WORK ile değişir)
+
+zips:
+  ben: QR_All_benign.zip
+  mal: QR_All_Malicious.zip
+
+data:
+  pair_set: decode_verified        # decode_verified | decode_or_mapping   (§2.1-3)
+  dedup_key: url_norm
+  url_column: url_model            # url_model (ana) | url_noscheme (K3)   (§13.1)
+  split: {method: stratified_group, group: etld1, n_folds: 10, test: [0], val_A: [1], val_B: [2]}
+  decode_chunk: 50000
+  decode_workers: 15
+
+image:
+  size: 224
+  channels: 1
+  resize_interp: area              # cv2.INTER_AREA [biz]
+
+models:
+  cnn3:       {filters: [32, 64, 128], dropout: 0.5, optimizer: adam,  lr: 1.0e-3, wd: 0.0,  batch: 64, max_epochs: 15, patience: 3, imagenet: false}
+  mnv3s:      {weights: IMAGENET1K_V1, optimizer: adamw, lr: 3.0e-4, wd: 1.0e-4, batch: 64, max_epochs: 10, patience: 3, warmup_epochs: 1, imagenet: true}
+  effb0:      {weights: IMAGENET1K_V1, optimizer: adamw, lr: 3.0e-4, wd: 1.0e-4, batch: 64, max_epochs: 10, patience: 3, warmup_epochs: 1, imagenet: true}
+  densenet121: {weights: IMAGENET1K_V1, optimizer: adamw, lr: 3.0e-4, wd: 1.0e-4, batch: 32, max_epochs: 10, patience: 3, warmup_epochs: 1, imagenet: true}
+  tfidf_lr:   {analyzer: char, ngram: [3, 5], min_df: 3, max_features: 500000, sublinear_tf: true, lowercase: false, solver: saga, max_iter: 2000, C_grid: [0.1, 1, 10]}
+  bert_tiny:  {ckpt: prajjwal1/bert-tiny,         lr: 5.0e-5, batch: 32, epochs: 5, max_len: 128, bf16: false}
+  deberta_s:  {ckpt: microsoft/deberta-v3-small,  lr: 5.0e-5, batch: 32, epochs: 5, max_len: 128, bf16: true}
+  modernbert: {ckpt: answerdotai/ModernBERT-base, lr: 5.0e-5, batch: 32, epochs: 5, max_len: 128, bf16: false}
+
+transformer:                       # tüm URL Transformer'ları için ortak (§4.2, §15.4)
+  weight_decay: 0.01
+  warmup_ratio: 0.06
+  lr_scheduler: linear
+  eval_batch: 256
+  logging_steps: 200
+
+train:
+  train_fraction: 1.0              # B planı: <1 ise train sınıf+grup tabakalı alt örneklenir; val/test küçültülmez (§8)
+  num_workers: 4
+  amp: true                        # yalnızca CUDA varsa (§15.5-8)
+  deterministic: true
+
+loss: {class_weight: none}         # none | balanced (duyarlılık analizi)
+
+fusion:
+  calibrate: temperature
+  ece_bins: 15
+  soft_voting: {w_grid_step: 0.05, select_on: val_A, metric: pr_auc}
+  mlp: {hidden: 16, dropout: 0.1, lr: 1.0e-3, wd: 1.0e-4, batch: 256, epochs: 50, inner_val: 0.10, train_on: val_B}
+
+eval:
+  thresholds: [0.5, tuned_on_val_A]
+  positive_class: 1                # malicious
+  fpr_target: 0.01                 # Recall@FPR=1%
+  bootstrap: {B: 1000, unit: etld1, ci: 0.95}
+
+robustness:
+  subset_size: 20000
+  blur_sigma: [0.5, 1.0, 1.5, 2.0, 3.0]
+  downscale: [0.75, 0.5, 0.35, 0.25]
+  noise_sigma: [0.05, 0.1, 0.2]
+  jpeg_quality: [75, 50, 25]

@@ -1,0 +1,10 @@
+﻿[09:51:53] Sanal ortam olusturuluyor: D:\quising\.venv  (python: python)
+[09:52:20] Python: D:\quising\.venv\Scripts\python.exe  (surum 3.14)
+[09:52:20] UYARI: Proje Python 3.10-3.12 icin yazildi (3.11 onerilir). Mevcut: 3.14
+[09:52:20] pip guncelleniyor ve paketler kuruluyor (torch index: https://download.pytorch.org/whl/cpu)
+[10:16:24] UYARI: PyTorch CUDA goremiyor -> egitim CPU'da cok yavas olur. NVIDIA surucusunu ve torch CUDA wheel'ini kontrol edin.
+[10:16:24] Calisma config'i: D:\quising\deneme\run_config.yaml
+[10:16:24]   raw_qr=D:\quising\qr_codes
+[10:16:24]   raw_url_csv=D:\quising\URL_DATASET_STRING_ONLY\url_benign_malicious_file.csv
+[10:16:24]   work=D:\quising\deneme
+[10:16:24] UYARI: D:\ surucusunde 44 GB bos alan var; goruntu onbellegi tek basina ~47.5 GB.

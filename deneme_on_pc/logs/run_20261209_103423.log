@@ -1,0 +1,8 @@
+﻿[10:34:24] Python: C:\Proje\kodlar\quising\.venv\Scripts\python.exe  (surum 3.14)
+[10:34:24] UYARI: Proje Python 3.10-3.12 icin yazildi (3.11 onerilir). Mevcut: 3.14
+[10:34:24] Paketler daha once kurulmus (atlaniyor; yeniden kurmak icin -Force).
+[10:34:30] UYARI: PyTorch CUDA goremiyor -> egitim CPU'da cok yavas olur. NVIDIA surucusunu ve torch CUDA wheel'ini kontrol edin.
+[10:34:31] Calisma config'i: C:\Proje\kodlar\quising\deneme\run_config.yaml
+[10:34:31]   raw_qr=C:\Proje\kodlar\quising\qr_codes
+[10:34:31]   raw_url_csv=C:\Proje\kodlar\quising\URL_DATASET_STRING_ONLY\url_benign_malicious_file.csv
+[10:34:31]   work=C:\Proje\kodlar\quising\deneme

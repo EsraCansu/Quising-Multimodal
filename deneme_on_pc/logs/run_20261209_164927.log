@@ -1,0 +1,20 @@
+﻿[16:49:27] Python: C:\esra\quising\.venv\Scripts\python.exe  (surum 3.10)
+[16:49:27] Paketler daha once kurulmus (atlaniyor; yeniden kurmak icin -Force).
+[16:49:27] UYARI: PyTorch CUDA goremiyor -> egitim CPU'da cok yavas olur. NVIDIA surucusunu ve torch CUDA wheel'ini kontrol edin.
+[16:49:27] Calisma config'i: C:\esra\quising\deneme\run_config.yaml
+[16:49:27]   raw_qr=C:\esra\quising\qr_codes
+[16:49:27]   raw_url_csv=C:\esra\quising\URL_DATASET_STRING_ONLY\url_benign_malicious_file.csv
+[16:49:27]   work=C:\esra\quising\deneme
+[16:49:27] DENEME modu: sinif basina 2000 ornek, TAM pipeline/parametreler. Cikti: C:\esra\quising\deneme
+[16:49:27] ATLA  [00_check_env] Ortam kontrolu (daha once tamamlandi)
+[16:49:27] ATLA  [01_audit] Ham veri denetimi (daha once tamamlandi)
+[16:49:27] ATLA  [02_index] Indeks (sample_id, zip uyesi) (daha once tamamlandi)
+[16:49:27] ATLA  [03_decode] QR decode (uzun surer) (daha once tamamlandi)
+[16:49:27] ATLA  [04_build] URL sutunlari + dedup (daha once tamamlandi)
+[16:49:27] ATLA  [05_split] eTLD+1 grup bolme (daha once tamamlandi)
+[16:49:27] ATLA  [06_cache] Goruntu onbellegi (~47.5 GB) (daha once tamamlandi)
+[16:49:27] ======================================================================
+[16:49:27] BASLA [07_checks] Egitim oncesi kontroller
+[16:49:27]   > python -m scripts.08_checks --config C:\esra\quising\deneme\run_config.yaml
+[16:49:27] HATA  [07_checks] cikis kodu 1  (log: C:\esra\quising\deneme\logs\07_checks.log)
+[16:49:27] Sorunu giderip betigi tekrar calistirin; tamamlanan adimlar atlanir.
