@@ -765,7 +765,7 @@ Bağımlılıklar projede **ayrı bir dosyada**, `requirements.txt` içinde tutu
 | Python | **3.11** (3.10–3.12 olur) | PyTorch/transformers ile en sorunsuz |
 | NVIDIA sürücüsü | Güncel Game Ready/Studio | RTX 3060 → CUDA 12.x |
 | PyTorch | ≥ 2.3, **CUDA'lı wheel** | `pip install torch` tek başına Windows'ta CPU sürümü kurabilir |
-| transformers | **≥ 4.48** | ModernBERT bu sürümle geldi |
+| transformers | **≥ 4.48** | ModernBERT bu sürümle geldi. **5.x'te `bert-tiny` tokenizer'ı için §16.1'deki `load_tokenizer()` şarttır.** |
 | OpenCV | **`opencv-contrib-python`** | `wechat_qrcode` yalnızca contrib'de. `opencv-python` ile **aynı anda kurulmamalı** (çakışır) |
 | sentencepiece + protobuf | gerekli | DeBERTa-v3 tokenizer'ı |
 
@@ -971,3 +971,29 @@ Not: BERT-Tiny "uncased"tır, URL'yi küçük harfe çevirir. Büyük/küçük h
 | 7 | Token uzunluğu | train'de p99 ölçülür; `max_length` buna göre 128 veya 256 |
 
 Bu yedi kontrol geçmeden E1–E6 sonuçları raporlanmamalıdır.
+
+---
+
+## 16. Deneme koşusu sonrası düzeltmeler (2026-12-10) **[biz]**
+
+Sınıf başına 2000 örnekli uçtan uca deneme koşusunun (`run_deneme.ps1`) ardından yapılan, **yalnızca uygulama/ortam** düzeltmeleri. Deneme metriklerinin makaleden düşük olması bir kod hatası değildir — tek baskın neden **veri ölçeğidir** (~2.8k eğitim örneği, makalenin 1M+'ına karşı ~250×). Mimariye müdahale **edilmedi**; reproduction sadakati korunur (ek katman / filtre eklenmedi, bkz. değerlendirme aşağıda).
+
+Deneme (makro F1): CNN3 0.59, EfficientNet-B0 0.76, MobileNetV3-S 0.69, BERT-Tiny 0.87, TF-IDF+LR 0.92. Füzyon ≈ yalnız-URL, bootstrap **ΔF1 %95 GA = [0, 0]** → görüntü dalı katkısız. K1 (QR versiyonu) 0.59 ≈ K2 (URL uzunluğu) 0.62 ≈ CNN3 0.59 → "CNN görsel bilgi değil, kodlama vekili öğreniyor" tezini destekler.
+
+### 16.1 transformers 5.x tokenizer uyumsuzluğu → `load_tokenizer()`
+- **Belirti:** `AutoTokenizer.from_pretrained("prajjwal1/bert-tiny")`, **transformers 5.27** altında `Couldn't instantiate the backend tokenizer … need sentencepiece or tiktoken` hatası veriyor. `sentencepiece` **kurulu olsa bile** (0.2.3) oluyor → kök neden eksik paket değil; v5'in yalnızca `vocab.txt` içeren (fast `tokenizer.json`'ı olmayan) eski modellerde slow→fast dönüşümünü yapamaması.
+- **Düzeltme:** `src/data` değil `src/train/common.py` içinde sürümden bağımsız `load_tokenizer(ckpt)`: önce `AutoTokenizer`, başarısız olursa `BertTokenizerFast` (WordPiece'i doğrudan `vocab.txt`'ten kurar). DeBERTa-v3 / ModernBERT kendi `tokenizer.json`'ını getirdiği için ilk denemede geçer; yalnızca BERT ailesinde yedeğe düşülür. Yedek de patlarsa **özgün hata yeniden fırlatılır** (yanlış tokenizer sessizce dönmez).
+- **Kullanan:** `src/train/url.py` (U1–U3, K3) ve `scripts/08_checks.py` (token_p99). Böylece §15.6'daki 7. kontrol artık hata vermez ve temiz/ön-belleksiz bir ortamda URL eğitimi (step 10) güvenle çalışır.
+- requirements.txt zaten `transformers>=4.48` diyor; sürümü sabitlemek yerine **kod seviyesinde dayanıklılık** tercih edildi (çalışan kurulumu bozmamak için).
+
+### 16.2 GPU'da torch CPU-wheel otomatik onarımı (`run_all.ps1`)
+- **Belirti:** venv'de `torch==…+cpu` kuruluysa (`nvidia-smi` olsa bile) eğitim CPU'ya düşer; deneme koşusunda olan buydu.
+- **Düzeltme:** `nvidia-smi` varken `torch.cuda.is_available()` False dönerse betik, CUDA wheel'iyle (varsayılan `cu128`, `-TorchIndexUrl` ile değişir) torch/torchvision'ı `--force-reinstall` ile yeniden kurar; `pip_install.done` marker'ına bakmaz. Ardından CUDA yeniden doğrulanır. 12 GB VRAM (RTX 3060) tüm modeller için yeterlidir (§8, §15.1).
+
+### 16.3 Mimari ekleme değerlendirmesi (ara katman / rastgele dağılım / öğrenme katmanı)
+Deneme sonrası "daha iyi sonuç için katman/filtre ekleyelim mi?" sorusu değerlendirildi; **eklenmedi**, gerekçeler:
+- **CNN'e ek katman:** Hayır. Makalenin "basic CNN"i yeniden üretiliyor; ayrıca daha derin ağlar (EfficientNet-B0, MobileNetV3) zaten denendi ve tavana takıldı — sorun kapasite değil, **sinyal yok** (silhouette 0.002). Katman eklemek yalnızca URL-uzunluğu vekiline overfit eder.
+- **URL "öğrenme katmanı":** bert-tiny'ye katman yerine, **zaten planlı DeBERTa-v3 / ModernBERT'i açmak** (makale: 0.99). Tokenizer düzeltmesi (§16.1) bunu mümkün kılar.
+- **Füzyon katmanı:** zaten var (MLP 2→16→1 + LR-stacker, §5.3). Görüntü dalında sinyal olmadığından büyütmek faydasız.
+- **Rastgele dağılım (rastgele bölme):** yalnızca E4 karşılaştırması olarak kalır; **ana bölme yapılmaz** (alan adı sızıntısı %16 → metrik şişmesi). Grup bölmenin daha düşük sayıları beklenen ve doğru olandır.
+- **Asıl kaldıraç veri ölçeğidir;** hiçbir ara katman 250× farkı kapatmaz. Önce tam/orta ölçek koşulur, sonra karar verilir.
