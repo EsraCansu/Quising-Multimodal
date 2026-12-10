@@ -8,12 +8,11 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 from sklearn.metrics import average_precision_score
-from transformers import (AutoModelForSequenceClassification, DataCollatorWithPadding,
-                          Trainer, TrainingArguments)
+from transformers import DataCollatorWithPadding, Trainer, TrainingArguments
 
 from ..config import load_cfg, set_seed
 from ..eval.metrics import best_f1_threshold, report
-from .common import SPLITS, Timer, load_data, load_tokenizer, save_preds, write_json
+from .common import SPLITS, Timer, load_data, load_seq_classifier, load_tokenizer, save_preds, write_json
 
 
 class UrlDS(Dataset):
@@ -67,7 +66,7 @@ def main(a):
     p99 = int(np.percentile(lens, 99))
     print(f"[{name}] train={len(tr)} token uzunluğu p99={p99} (max_len={mc['max_len']})"
           + ("  !! p99 > max_len: config'te max_len'i 256 yapmayı düşünün (§4.2)" if p99 > mc["max_len"] else ""))
-    model = AutoModelForSequenceClassification.from_pretrained(mc["ckpt"], num_labels=2)
+    model = load_seq_classifier(mc["ckpt"], num_labels=2)
 
     ck_dir = P.ckpt / f"{name}_s{a.seed}"
     ck_dir.mkdir(parents=True, exist_ok=True)

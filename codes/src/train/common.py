@@ -69,6 +69,28 @@ def load_tokenizer(ckpt):
             raise primary
 
 
+def load_seq_classifier(ckpt, num_labels=2):
+    """Dizi-sınıflandırma modelini transformers sürümünden bağımsız yükler.
+
+    transformers 5.x, yalnızca eski/eksik ``config.json`` içeren modellerde
+    (ör. ``prajjwal1/bert-tiny``) ``AutoConfig``/``AutoModel`` dağıtımını yapamayıp
+    "Unrecognized model ... model_type key" hatası veriyor. Bu durumda somut
+    ``BertConfig``/``BertForSequenceClassification`` doğrudan ``config.json``'dan
+    kurulur. DeBERTa-v3 / ModernBERT kendi düzgün config'ini getirdiği için ilk
+    denemede geçer; yalnızca BERT ailesinde yedeğe düşülür, aksi hâlde özgün hata
+    yeniden fırlatılır (yanlış model sessizce dönmez). [[load_tokenizer]] ile aynı desen."""
+    from transformers import AutoModelForSequenceClassification
+    try:
+        return AutoModelForSequenceClassification.from_pretrained(ckpt, num_labels=num_labels)
+    except Exception as primary:
+        try:
+            from transformers import BertConfig, BertForSequenceClassification
+            cfg = BertConfig.from_pretrained(ckpt, num_labels=num_labels)
+            return BertForSequenceClassification.from_pretrained(ckpt, config=cfg)
+        except Exception:
+            raise primary
+
+
 def write_json(path, obj):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(obj, indent=2, ensure_ascii=False, default=float), encoding="utf-8")
