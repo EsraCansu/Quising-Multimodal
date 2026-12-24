@@ -15,13 +15,21 @@ from src.models.image import build_image_model
 from src.train.common import load_data, load_preds
 
 
+def balanced_sample(d, n, seed):
+    """Sınıf-dengeli rastgele örnek. v1'de head(n) kullanılıyordu; veri sample_id'ye (önce ben_, sonra mal_) göre
+    sıralı olduğu için örneklerin TAMAMI benign geliyordu -> overfit/etiket-karıştırma kontrolleri anlamsızdı."""
+    k = n // 2
+    parts = [g.sample(min(k, len(g)), random_state=seed) for _, g in d.groupby("label")]
+    return pd.concat(parts).sort_values("img_row")
+
+
 def train_steps(model, X, y, steps, lr, bs=64, seed=0):
     g = torch.Generator().manual_seed(seed)
     opt = torch.optim.Adam(model.parameters(), lr=lr); crit = nn.BCEWithLogitsLoss(); model.train()
     for t in range(steps):
         b = torch.randint(0, len(X), (min(bs, len(X)),), generator=g)
         opt.zero_grad(); loss = crit(model(X[b]), y[b]); loss.backward(); opt.step()
-    return float(loss)
+    return float(loss.detach())
 
 
 def main(a):
@@ -42,15 +50,17 @@ def main(a):
     res["tensor"] = {"min": float(arr.min()), "max": float(arr.max()), "mean": float(arr.mean()),
                      "nan": bool(np.isnan(arr).any()), "blank_images": int((arr.std(axis=(1, 2)) < 1e-3).sum())}
     # 4) 1 batch overfit
-    tr = df[df.split == "train"].head(256)
+    tr = balanced_sample(df[df.split == "train"], 256, seed=0)          # img_row'a göre sıralı
     m, s = gray_stats(P.images_npy, tr.img_row.values)
-    X = normalize(torch.from_numpy(np.asarray(mm[np.sort(tr.img_row.values)], dtype=np.float32) / 255)[:, None], False, m, s)
-    y = torch.tensor(tr.sort_values("img_row").label.values, dtype=torch.float32)
+    X = normalize(torch.from_numpy(np.asarray(mm[tr.img_row.values], dtype=np.float32) / 255)[:, None], False, m, s)
+    y = torch.tensor(tr.label.values, dtype=torch.float32)
+    res["overfit_pos_rate"] = float(y.mean())
+    assert 0 < res["overfit_pos_rate"] < 1, "overfit örneği tek sınıflı"
     mod = build_image_model("cnn3", cfg, pretrained=False)
     res["overfit_final_loss"] = train_steps(mod, X, y, a.overfit_steps, cfg["models"]["cnn3"]["lr"])
     # 5) etiket karıştırma
-    trn = df[df.split == "train"].sample(min(a.shuffle_n, (df.split == "train").sum()), random_state=1)
-    te = df[df.split == "test"].head(a.shuffle_n)
+    trn = balanced_sample(df[df.split == "train"], a.shuffle_n, seed=1)
+    te = df[df.split == "test"].sample(min(a.shuffle_n, (df.split == "test").sum()), random_state=2)   # doğal sınıf oranı
     def toX(d):
         o = np.argsort(d.img_row.values); d = d.iloc[o]
         return normalize(torch.from_numpy(np.asarray(mm[d.img_row.values], dtype=np.float32) / 255)[:, None], False, m, s), \
@@ -80,8 +90,10 @@ def main(a):
     for k, v in res.items():
         print(k, v)
     ok = res["tensor"]["nan"] is False and res["overfit_final_loss"] < 0.1
+    res["shuffle_ok"] = bool(abs(res["label_shuffle"]["test_pr_auc"] - res["label_shuffle"]["pos_rate"]) < 0.1)
     print("overfit:", "GEÇTİ" if res["overfit_final_loss"] < 0.1 else "KALDI",
-          "| shuffle PR-AUC ~ pos_rate?", abs(res["label_shuffle"]["test_pr_auc"] - res["label_shuffle"]["pos_rate"]) < 0.1)
+          f"(pos_rate={res['overfit_pos_rate']:.2f})",
+          "| shuffle PR-AUC ~ pos_rate?", res["shuffle_ok"])
     from src.train.common import write_json
     write_json(P.metrics / "pretrain_checks.json", res)
 

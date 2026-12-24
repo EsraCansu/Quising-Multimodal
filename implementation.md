@@ -998,3 +998,41 @@ Deneme sonrası "daha iyi sonuç için katman/filtre ekleyelim mi?" sorusu değe
 - **Füzyon katmanı:** zaten var (MLP 2→16→1 + LR-stacker, §5.3). Görüntü dalında sinyal olmadığından büyütmek faydasız.
 - **Rastgele dağılım (rastgele bölme):** yalnızca E4 karşılaştırması olarak kalır; **ana bölme yapılmaz** (alan adı sızıntısı %16 → metrik şişmesi). Grup bölmenin daha düşük sayıları beklenen ve doğru olandır.
 - **Asıl kaldıraç veri ölçeğidir;** hiçbir ara katman 250× farkı kapatmaz. Önce tam/orta ölçek koşulur, sonra karar verilir.
+
+---
+
+## 17. Tam veri koşusu (v1) incelemesi sonrası düzeltmeler (2026-12-24) **[biz]**
+
+v1 sonuçları (`work/`, seed 42) incelendi; aşağıdaki değişiklikler §4.1/§4.2/§7'deki ilgili değerlerin **yerine geçer**. Tüm değerler `configs/default.yaml`'dadır.
+
+### 17.1 Tespit edilen sorunlar (v1 kanıtı)
+| Sorun | Kanıt (v1) |
+|---|---|
+| mnv3s/effb0 aşırı öğrenme | effb0 train loss 0.41 → 0.06, val_A PR-AUC en iyi 5. epoch (0.963) sonra düşüyor; mnv3s aynı desen |
+| cnn3 kararsız | sabit lr 1e-3, zamanlayıcı yok; val_A F1 epoch'lar arası 0.65–0.84 |
+| BERT-tiny hafif aşırı öğrenme | eval_loss 2. epoch 0.083 → 5. epoch 0.094; erken durdurma yok |
+| Görüntü modeli piksel artefaktı ezberi | E5: blur σ=0.5 → CNN3 F1 0.83 → 0.24; downscale 0.75 → 0.05 (tahminler "benign"e çöküyor) |
+| Kümeler kıyaslanamaz | test'in %10.5'i tek IP (87.120.115.240, hep malicious), val_A %9.2 youtube.com, val_B %8.8 facebook.com; TF-IDF val_B FP'lerinin 3476/4838'i facebook.com → val_B F1 0.938, test 0.981 |
+| `08_checks` geçersiz | `head(n)` + `sample_id` sıralı (önce `ben_`) → örneklerin hepsi benign; etiket karıştırma `pos_rate=0.0` |
+| Bootstrap anlamsız | soft voting `w*=0` → füzyon = yalnız-URL → ΔF1 = [0, 0] zorunlu; stacker'lar test edilmemiş |
+| Dejenere ayarlı eşik | max-F1 eşiği K1/K2'de her şeyi pozitif diyor (FPR=1.0), CNN3'te FPR %21 |
+| Tek seed | `seeds: [42,43,44]` tanımlı ama kullanılmıyor → varyans bilinmiyor |
+| Sınırlılık (raporlanmalı) | benign URL'lerin %91'i şemasız, malicious'ın %38'i; yalnızca "şema var mı" ROC 0.77–0.80. K3 BERT'in buna dayanmadığını gösteriyor (0.9796 vs 0.9801) ama QR ham metni kodladığı için görüntü dalı bunu kullanabilir |
+
+### 17.2 Değişiklikler
+- **Bölme (`src/data/split.py`, `data.large_group`):** ≥5000 örnekli eTLD+1 grupları (8 grup, 66,706 satır, ~%6.8) **yalnızca train'e** konur; kalanlar eskisi gibi StratifiedGroupKFold. **Hiç veri atılmaz** (grup başına üst sınır/cap uygulanmadı). Simülasyon: val/test'te en büyük grup payı %9–10.5 → ~%3. Bedeli: train pozitif oranı ~0.556, val/test ~0.585 (≈3 puan fark); bu yüzden ±1 puan kontrolü yalnızca val_A/val_B/test arasında yapılır. `policy: none` eski davranış.
+- **Görüntü (`src/train/image.py`, `src/models/image.py`):** tüm modellerde cosine (+warmup) zamanlayıcı; cnn3 AdamW wd 1e-4; mnv3s/effb0/densenet121: lr 1e-4, wd 0.05, baş dropout 0.4, label smoothing 0.1, patience 2; early stopping `min_delta=1e-4`, eşitlikte düşük val_A kaybı tercih edilir; her epoch `val_A_loss` ve `lr` loglanır.
+- **Augmentation (`image.augment`, varsayılan KAPALI):** yalnızca train loader'ında, bölmeden sonra, her epoch anlık; diske kopya yazılmaz, val/test asla artırılmaz. Yalnızca QR içeriğini koruyan dönüşümler (ölçek 0.90–1.0, ±%3 kaydırma — sessiz bölge içinde, blur σ 0.2–0.8, gürültü σ≤0.03, kontrast/parlaklık); ayna/döndürme yok. Ana deney kapalı (§4.1 gerekçesi: karşılaştırılabilirlik + E5 tasarımı). Varyant: `--augment` / `run_all.ps1 -AugVariant` → `<model>_aug` (E5 de ayrıca koşulur). Not: artırmalı varyantın E5 blur/gürültü sonuçları kısmen eğitim dağılımı içindedir; böyle raporlanmalı.
+- **URL (`src/train/url.py`):** `EarlyStoppingCallback(patience=1)` (val_A PR-AUC), `label_smoothing_factor=0.05`, `eval_history` metrik JSON'una yazılır; `--column url_text` artık ana modelin üzerine yazmaz (`_<sütun>` eki).
+- **TF-IDF:** `C_grid` [0.1, 1, 10, 30, 100] (v1'de C=10 ızgara sınırındaydı); ızgara sonucu ve `C_at_grid_edge` JSON'a yazılır.
+- **Eşikler (`src/eval/metrics.py`):** `tau_fpr` = val_A'da FPR ≤ `fpr_target` (%1) koşulunu sağlayan en küçük eşik; tüm modeller/füzyonlar `tau_0.5`, `tau_tuned`, `tau_fpr` raporlar.
+- **Kontroller (`scripts/08_checks.py`):** sınıf-dengeli rastgele örnek; tek sınıflı örnekte assert.
+- **Koşu (`run_all.ps1`):** `-Seeds 42,43,44` (model adımları `_s<seed>` ekli; K3/E4/E5 ilk seed ile), bootstrap üç füzyon yöntemi için, `-RerunFrom 05_split` (06_cache'i korur), özet: `results_summary_seeds.csv` (ortalama ± std) + `results_summary_all.csv` (tüm kümeler) + kümeler arası tutarlılık tablosu. v1 özetinin `tau_star` hatası (ayarlı eşik hiç yazılmıyordu) giderildi.
+
+### 17.3 Yeniden koşu
+```
+# önce v1 çıktısını yedekleyin: work\outputs -> work\outputs_v1
+powershell -ExecutionPolicy Bypass -File .\run_all.ps1 -Seeds 42,43,44 -RerunFrom 05_split
+powershell -ExecutionPolicy Bypass -File .\run_all.ps1 -Seeds 42,43,44 -AugVariant   # (opsiyonel) artırma varyantı
+```
+Bölme değiştiği için v1 sayıları v2 ile doğrudan kıyaslanamaz (test artık dev IP grubunu içermiyor; beklenen: test biraz düşer, val_A/val_B/test birbirine yaklaşır).

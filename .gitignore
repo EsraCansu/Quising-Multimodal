@@ -26,3 +26,10 @@ deneme_on_pc/outputs/tb/
 # === OS / editor ===
 .DS_Store
 Thumbs.db
+
+# === Tam veri calismasi (work/): turetilmis buyuk dosyalar VCS'e girmez ===
+work/cache/
+work/interim/
+work/processed/
+work/outputs/ckpt/*/trainer/
+work/outputs/tb/

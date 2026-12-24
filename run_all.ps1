@@ -16,6 +16,8 @@
   powershell -ExecutionPolicy Bypass -File .\run_all.ps1
   powershell -ExecutionPolicy Bypass -File .\run_all.ps1 -Smoke            # hizli deneme (kucuk ornek)
   powershell -ExecutionPolicy Bypass -File .\run_all.ps1 -ShowResultsOnly  # sadece sonuclari goster
+  powershell -ExecutionPolicy Bypass -File .\run_all.ps1 -Seeds 42,43,44 -RerunFrom 05_split
+      # v2 duzeltmeleri sonrasi: bolmeden itibaren 3 seed ile yeniden kos (goruntu onbellegi 06_cache KORUNUR)
 #>
 [CmdletBinding()]
 param(
@@ -23,6 +25,10 @@ param(
     [string]$PythonExe = "",               # venv olusturmak icin kullanilacak python (bos: py -3.11 / python)
     [string]$TorchIndexUrl = "",           # bos: GPU varsa cu128, yoksa cpu wheel
     [int]$Seed = 42,
+    [int[]]$Seeds = @(),                   # model egitimi icin seed listesi (bos: yalnizca -Seed). Bolme her zaman config seed'i (42).
+    [string]$RerunFrom = "",               # orn. 05_split: bu ve sonraki adimlarin .done isaretlerini siler (06_cache haric)
+    [switch]$RebuildCache,                 # -RerunFrom ile birlikte 06_cache'i de yeniden uret (normalde gerekmez)
+    [switch]$AugVariant,                   # ek varyant: goruntu modellerini train artirmasiyla da egit (<model>_aug)
     [int]$DecodeWorkers = 15,
     [string]$ImgModel = "cnn3",            # fuzyon icin goruntu modeli
     [string]$UrlModel = "bert_tiny",       # fuzyon icin URL modeli
@@ -190,6 +196,15 @@ function Invoke-Step([string]$Id, [string]$Title, [string]$Module, [object[]]$St
     Write-Info "BITTI [$Id] $Title  ($(Fmt $sw.Elapsed))" "Green"
 }
 
+if (-not $Seeds -or $Seeds.Count -eq 0) { $Seeds = @($Seed) }
+$Seed0 = $Seeds[0]                          # pahali tek-seed adimlari (K3, E4, E5) bu seed ile
+if ($RerunFrom) {
+    Get-ChildItem $StateDir -Filter "*.done" | Where-Object {
+        $_.BaseName -match '^\d\d_' -and [string]::CompareOrdinal($_.BaseName, $RerunFrom) -ge 0 -and
+        ($RebuildCache -or $_.BaseName -ne "06_cache")
+    } | ForEach-Object { Write-Info "isaret siliniyor (yeniden kosulacak): $($_.BaseName)" "Yellow"; Remove-Item $_.FullName -Force }
+}
+
 $total = [Diagnostics.Stopwatch]::StartNew()
 if (-not $ShowResultsOnly) {
     if (-not $Smoke) {
@@ -226,28 +241,36 @@ if (-not $ShowResultsOnly) {
     Invoke-Step "06_cache"       "Goruntu onbellegi (~47.5 GB)"         "scripts.07_cache_images"   @("--size", 224)
     # 2. Egitim oncesi kontroller
     Invoke-Step "07_checks"      "Egitim oncesi kontroller"             "scripts.08_checks"         $sChk
-    # 3. E1 goruntu / E2 URL modelleri
-    Invoke-Step "08_img_$ImgModel" "E1 goruntu modeli: $ImgModel"       "src.train.image"           (@("--model", $ImgModel, "--seed", $Seed) + $sImg)
-    $k4 = @($ImgModel)
-    if (-not $Smoke) {
-        foreach ($m in @("cnn3", "mnv3s", "effb0")) {
-            if ($m -eq $ImgModel) { continue }
-            Invoke-Step "08_img_$m" "E1 goruntu modeli: $m"             "src.train.image"           @("--model", $m, "--seed", $Seed)
-            $k4 += $m
+    # 3-5. Her seed icin: E1 goruntu / E2 URL modelleri, K1-K4, E3/E6 fuzyon + bootstrap (adim adlari _s<seed> ekli)
+    $imgModels = @($ImgModel); if (-not $Smoke) { $imgModels += @("cnn3", "mnv3s", "effb0" | Where-Object { $_ -ne $ImgModel }) }
+    foreach ($sd in $Seeds) {
+        Write-Info "---------- seed $sd ----------" "Cyan"
+        foreach ($m in $imgModels) {
+            $a = @("--model", $m, "--seed", $sd); if ($m -eq $ImgModel) { $a += $sImg }
+            Invoke-Step "08_img_${m}_s$sd" "E1 goruntu modeli: $m (seed $sd)" "src.train.image" $a
+            if ($AugVariant) {
+                Invoke-Step "08_img_${m}_aug_s$sd" "E1 goruntu modeli + artirma: $m (seed $sd)" "src.train.image" ($a + @("--augment"))
+            }
+        }
+        Invoke-Step "09_tfidf_lr_s$sd"      "E2 TF-IDF + LR (seed $sd)"     "src.train.tfidf_lr" @("--seed", $sd)
+        Invoke-Step "10_url_${UrlModel}_s$sd" "E2 URL modeli: $UrlModel (seed $sd)" "src.train.url" (@("--model", $UrlModel, "--seed", $sd) + $sUrl)
+        Invoke-Step "11_controls_s$sd"      "K1/K2/K4 kisayol kontrolleri (seed $sd)" "src.train.controls" (@("--seed", $sd, "--k4-models") + $imgModels)
+        Invoke-Step "13_fusion_s$sd"        "E3/E6 fuzyon (seed $sd)"       "src.fusion.run"     @("--img", $ImgModel, "--url", $UrlModel, "--seed", $sd)
+        # soft voting w*=0 ise yalniz-URL ile ozdestir (v1: dF1=[0,0]); goruntuyu gercekten kullanan stacker'lar da test edilir
+        foreach ($fm in @("soft_voting", "lr_stacker", "mlp")) {
+            Invoke-Step "14_bootstrap_${fm}_s$sd" "Bootstrap %95 GA: $fm (seed $sd)" "src.eval.bootstrap" (@("--img", $ImgModel, "--url", $UrlModel, "--fusion", $fm, "--seed", $sd) + $sB)
         }
     }
-    Invoke-Step "09_tfidf_lr"    "E2 TF-IDF + LR"                       "src.train.tfidf_lr"        @("--seed", $Seed)
-    Invoke-Step "10_url_$UrlModel" "E2 URL modeli: $UrlModel"           "src.train.url"             (@("--model", $UrlModel, "--seed", $Seed) + $sUrl)
-    # 4. K1-K4 kisayol kontrolleri
-    Invoke-Step "11_controls"    "K1/K2/K4 kisayol kontrolleri"         "src.train.controls"        (@("--seed", $Seed, "--k4-models") + $k4)
-    Invoke-Step "12_url_k3"      "K3 semasiz URL ($UrlModel)"           "src.train.url"             (@("--model", $UrlModel, "--seed", $Seed, "--column", "url_noscheme") + $sUrl)
-    # 5. E3/E6 fuzyon + bootstrap
-    Invoke-Step "13_fusion"      "E3/E6 fuzyon"                         "src.fusion.run"            @("--img", $ImgModel, "--url", $UrlModel, "--seed", $Seed)
-    Invoke-Step "14_bootstrap"   "Bootstrap %95 GA"                     "src.eval.bootstrap"        (@("--img", $ImgModel, "--url", $UrlModel, "--fusion", "soft_voting", "--seed", $Seed) + $sB)
+    # Tek seed (pahali / deterministik) adimlar
+    Invoke-Step "12_url_k3_s$Seed0"      "K3 semasiz URL ($UrlModel)"           "src.train.url"      (@("--model", $UrlModel, "--seed", $Seed0, "--column", "url_noscheme") + $sUrl)
     # 6. E4 rastgele bolme
-    Invoke-Step "15_tfidf_rand"  "E4 rastgele bolme (alan adi sizintisi)" "src.train.tfidf_lr"      @("--split", "random", "--seed", $Seed)
+    Invoke-Step "15_tfidf_rand_s$Seed0"  "E4 rastgele bolme (alan adi sizintisi)" "src.train.tfidf_lr" @("--split", "random", "--seed", $Seed0)
     # 7. E5 bozulma dayanikliligi
-    Invoke-Step "16_robustness"  "E5 bozulma dayanikliligi"             "src.robustness.run"        (@("--img", $ImgModel, "--url", $UrlModel, "--seed", $Seed) + $sRob)
+    Invoke-Step "16_robustness_s$Seed0"  "E5 bozulma dayanikliligi"             "src.robustness.run" (@("--img", $ImgModel, "--url", $UrlModel, "--seed", $Seed0) + $sRob)
+    if ($AugVariant) {
+        Invoke-Step "13_fusion_aug_s$Seed0" "E3/E6 fuzyon (artirmali $ImgModel)" "src.fusion.run" @("--img", "${ImgModel}_aug", "--url", $UrlModel, "--seed", $Seed0)
+        Invoke-Step "16_robustness_aug_s$Seed0" "E5 bozulma dayanikliligi (artirmali $ImgModel)" "src.robustness.run" (@("--img", "${ImgModel}_aug", "--url", $UrlModel, "--seed", $Seed0) + $sRob)
+    }
 }
 
 # ---------------------------------------------------------------- 4. Sonuc ozeti
@@ -258,37 +281,53 @@ import json, sys
 from pathlib import Path
 import pandas as pd
 
-out, seed = Path(sys.argv[1]), sys.argv[2]
+out, seeds = Path(sys.argv[1]), [int(x) for x in sys.argv[2].split(",")]
 M = out / "metrics"
-cols = ["accuracy", "precision", "recall", "f1", "pr_auc", "fpr", "macro_f1"]
+cols = ["accuracy", "precision", "recall", "f1", "pr_auc", "roc_auc", "fpr", "recall_at_fpr", "macro_f1"]
 rows = []
-def add(name, block):
-    t = (block or {}).get("test", {})
-    for tau in ("tau_0.5", "tau_star"):
-        if tau in t and isinstance(t[tau], dict):
-            rows.append({"model": name, "threshold": tau, **{c: t[tau].get(c) for c in cols}})
-for f in sorted(M.glob(f"*_s{seed}.json")):
-    if f.stem.startswith(("bootstrap_", "pretrain_checks", "controls_")):
-        continue
-    try:
-        j = json.loads(f.read_text(encoding="utf-8"))
-    except Exception as e:
-        print("okunamadi:", f, e); continue
-    if "test" in j: add(f.stem, j)
-    for k in ("soft_voting", "mlp", "lr_stacker"):
-        if isinstance(j.get(k), dict): add(f"{f.stem}:{k}", j[k])
+def add(name, seed, block):
+    for sp in ("val_A", "val_B", "test"):
+        t = (block or {}).get(sp, {})
+        for tau in ("tau_0.5", "tau_tuned", "tau_fpr"):      # v1'de 'tau_star' araniyordu -> ayarli esik hic yazilmiyordu
+            if tau in t and isinstance(t[tau], dict):
+                rows.append({"model": name, "seed": seed, "split": sp, "threshold": tau, **{c: t[tau].get(c) for c in cols}})
+for seed in seeds:
+    for f in sorted(M.glob(f"*_s{seed}.json")):
+        if f.stem.startswith(("bootstrap_", "pretrain_checks", "controls_")):
+            continue
+        try:
+            j = json.loads(f.read_text(encoding="utf-8"))
+        except Exception as e:
+            print("okunamadi:", f, e); continue
+        base = f.stem[: -len(f"_s{seed}")]
+        if "test" in j: add(base, seed, j)
+        for k in ("soft_voting", "mlp", "lr_stacker"):
+            if isinstance(j.get(k), dict): add(f"{base}:{k}", seed, j[k])
 
-pd.set_option("display.width", 200); pd.set_option("display.max_rows", 500)
+pd.set_option("display.width", 220); pd.set_option("display.max_rows", 500); pd.set_option("display.max_columns", 30)
 if rows:
     df = pd.DataFrame(rows)
-    df.to_csv(out / "results_summary.csv", index=False)
-    print("\n=== TEST METRIKLERI (results_summary.csv) ===")
-    print(df.round(4).to_string(index=False))
+    df.to_csv(out / "results_summary_all.csv", index=False)
+    te = df[df.split == "test"]
+    te[te.seed == seeds[0]].drop(columns=["split"]).to_csv(out / "results_summary.csv", index=False)
+    g = te.groupby(["model", "threshold"])
+    agg = g[["f1", "pr_auc", "fpr", "recall_at_fpr", "macro_f1"]].agg(["mean", "std"]).round(4)
+    agg[("n_seeds", "")] = g.seed.nunique()
+    agg.columns = ["_".join(c).strip("_") for c in agg.columns]
+    agg.to_csv(out / "results_summary_seeds.csv")
+    print(f"\n=== TEST: seed'ler arasi ortalama +/- std (seeds={seeds}) -> results_summary_seeds.csv ===")
+    print(agg.to_string())
+    # tutarlilik: ayni model, tau=0.5, kumeler arasi F1 / FPR
+    c = df[df.threshold == "tau_0.5"].pivot_table(index="model", columns="split", values=["f1", "fpr"], aggfunc="mean").round(4)
+    print("\n=== Kumeler arasi tutarlilik (tau=0.5, seed ortalamasi): val_A / val_B / test ===")
+    print(c.to_string())
 else:
     print("Henuz metrik dosyasi yok:", M)
 
-for f in sorted(M.glob(f"bootstrap_*_s{seed}.json")):
-    print(f"\n=== {f.name} ===\n" + f.read_text(encoding="utf-8")[:4000])
+for seed in seeds:
+    for f in sorted(M.glob(f"bootstrap_*_s{seed}.json")):
+        j = json.loads(f.read_text(encoding="utf-8"))
+        print(f"\n=== {f.name} ===  dF1 {j['dF1']}  dPR {j['dPR']}")
 for name in ("random_split_domain_leak.json", "dedup_log.json"):
     f = out / name
     if f.exists(): print(f"\n=== {name} ===\n" + f.read_text(encoding="utf-8")[:2000])
@@ -300,7 +339,7 @@ if (Test-Path $Outputs) {
     Write-Info ("=" * 70)
     Write-Info "SONUC OZETI"
     $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    & $Py $SumPy $Outputs $Seed 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath (Join-Path $Outputs "results_summary.txt")
+    & $Py $SumPy $Outputs ($Seeds -join ",") 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath (Join-Path $Outputs "results_summary.txt")
     $ErrorActionPreference = $prevEap
 
     Write-Host ""

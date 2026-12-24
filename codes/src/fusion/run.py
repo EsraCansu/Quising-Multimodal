@@ -13,7 +13,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score
 
 from ..config import load_cfg, set_seed
-from ..eval.metrics import best_f1_threshold, logit, report, sigmoid
+from ..eval.metrics import logit, report, sigmoid, tune_thresholds
 from ..train.common import load_preds, save_preds, write_json
 
 
@@ -120,12 +120,12 @@ def main(a):
     methods = {"soft_voting": fused_sv, "mlp": fused_mlp, "lr_stacker": fused_lr}
     for mname, fn in methods.items():
         tag = f"{name}_{mname}"
-        thr = best_f1_threshold(yA, fn("val_A"))           # tau* val_A'da (ortak politika)
-        out[mname] = {"tau_star": thr}
+        thr, thr_f = tune_thresholds(yA, fn("val_A"), cfg["eval"]["fpr_target"])   # tau*, tau_fpr val_A'da (ortak politika)
+        out[mname] = {"tau_star": thr, "tau_fpr": thr_f}
         for sp in ["val_A", "val_B", "test"]:
             p = fn(sp)
             save_preds(cfg, tag, seed, sp, pd.DataFrame({"sample_id": L[sp][0], "label": L[sp][1]}), logit(p))
-            out[mname][sp] = report(L[sp][1], p, thr, cfg["eval"]["fpr_target"])
+            out[mname][sp] = report(L[sp][1], p, thr, cfg["eval"]["fpr_target"], thr_f)
     write_json(P.metrics / f"{name}_s{seed}.json", out)
 
     print(f"T_img={Ti:.2f} T_url={Tu:.2f}  w*={w_star}  (w*≈0 -> görüntü katkısı yok)")

@@ -17,6 +17,10 @@ data:
   dedup_key: url_norm
   url_column: url_model            # url_model (ana) | url_noscheme (K3)   (§13.1)
   split: {method: stratified_group, group: etld1, n_folds: 10, test: [0], val_A: [1], val_B: [2]}
+  # Dev eTLD+1 grupları (ör. facebook.com %8.8 val_B, 87.120.115.240 %10.5 test) tek başına bir kümeyi domine edip
+  # val_A/val_B/test metriklerini kıyaslanamaz kılıyordu. policy=train: >= min_size örnekli gruplar yalnızca train'e
+  # konur (hiç veri atılmaz); kalan gruplar StratifiedGroupKFold ile bölünür. none: eski davranış.
+  large_group: {policy: train, min_size: 5000}
   decode_chunk: 50000
   decode_workers: 15
 
@@ -24,13 +28,24 @@ image:
   size: 224
   channels: 1
   resize_interp: area              # cv2.INTER_AREA [biz]
+  # Yalnızca TRAIN'e, bölmeden SONRA, her epoch'ta anlık (çevrimiçi) uygulanır; val/test asla artırılmaz, diske kopya yazılmaz.
+  # Yalnızca QR içeriğini koruyan (decode edilebilirliği bozmayan) hafif fotometrik/ölçek dönüşümleri; ayna/döndürme YOK.
+  # Ana deneyde kapalı (yazarla karşılaştırılabilirlik + E5 "temiz eğitim -> bozulmuş test" tasarımı, §4.1).
+  # Varyant deney için: enabled: true (veya src.train.image --augment).
+  augment: {enabled: false, p: 0.5, scale: [0.90, 1.0], translate: 0.03, blur_p: 0.3, blur_sigma: [0.2, 0.8],
+            noise_p: 0.3, noise_sigma: 0.03, contrast: 0.15, brightness: 0.08}
 
 models:
-  cnn3:       {filters: [32, 64, 128], dropout: 0.5, optimizer: adam,  lr: 1.0e-3, wd: 0.0,  batch: 64, max_epochs: 15, patience: 3, imagenet: false}
-  mnv3s:      {weights: IMAGENET1K_V1, optimizer: adamw, lr: 3.0e-4, wd: 1.0e-4, batch: 64, max_epochs: 10, patience: 3, warmup_epochs: 1, imagenet: true}
-  effb0:      {weights: IMAGENET1K_V1, optimizer: adamw, lr: 3.0e-4, wd: 1.0e-4, batch: 64, max_epochs: 10, patience: 3, warmup_epochs: 1, imagenet: true}
-  densenet121: {weights: IMAGENET1K_V1, optimizer: adamw, lr: 3.0e-4, wd: 1.0e-4, batch: 32, max_epochs: 10, patience: 3, warmup_epochs: 1, imagenet: true}
-  tfidf_lr:   {analyzer: char, ngram: [3, 5], min_df: 3, max_features: 500000, sublinear_tf: true, lowercase: false, solver: saga, max_iter: 2000, C_grid: [0.1, 1, 10]}
+  # Görüntü: tüm modellerde cosine (+warmup) zamanlayıcı; early stopping val_A PR-AUC (min_delta ile).
+  # cnn3 v1'de sabit lr ile kararsızdı (val F1 0.65-0.84 arası zıplıyordu) -> cosine + küçük wd.
+  # mnv3s/effb0 v1'de aşırı öğreniyordu (train loss 0.41 -> 0.06, val PR-AUC 5. epoch'tan sonra düşüyor)
+  #   -> lr 3e-4 -> 1e-4, wd 1e-4 -> 0.05, baş dropout 0.2 -> 0.4, label smoothing 0.1, patience 3 -> 2.
+  cnn3:       {filters: [32, 64, 128], dropout: 0.5, optimizer: adamw, lr: 1.0e-3, wd: 1.0e-4, batch: 64, max_epochs: 15, patience: 3, warmup_epochs: 0, label_smoothing: 0.0, min_delta: 1.0e-4, imagenet: false}
+  mnv3s:      {weights: IMAGENET1K_V1, optimizer: adamw, lr: 1.0e-4, wd: 0.05, dropout: 0.4, label_smoothing: 0.1, batch: 64, max_epochs: 10, patience: 2, min_delta: 1.0e-4, warmup_epochs: 1, imagenet: true}
+  effb0:      {weights: IMAGENET1K_V1, optimizer: adamw, lr: 1.0e-4, wd: 0.05, dropout: 0.4, label_smoothing: 0.1, batch: 64, max_epochs: 10, patience: 2, min_delta: 1.0e-4, warmup_epochs: 1, imagenet: true}
+  densenet121: {weights: IMAGENET1K_V1, optimizer: adamw, lr: 1.0e-4, wd: 0.05, dropout: 0.4, label_smoothing: 0.1, batch: 32, max_epochs: 10, patience: 2, min_delta: 1.0e-4, warmup_epochs: 1, imagenet: true}
+  # C=10 v1'de ızgaranın sınırındaydı -> ızgara genişletildi.
+  tfidf_lr:   {analyzer: char, ngram: [3, 5], min_df: 3, max_features: 500000, sublinear_tf: true, lowercase: false, solver: saga, max_iter: 2000, C_grid: [0.1, 1, 10, 30, 100]}
   bert_tiny:  {ckpt: prajjwal1/bert-tiny,         lr: 5.0e-5, batch: 32, epochs: 5, max_len: 128, bf16: false}
   deberta_s:  {ckpt: microsoft/deberta-v3-small,  lr: 5.0e-5, batch: 32, epochs: 5, max_len: 128, bf16: true}
   modernbert: {ckpt: answerdotai/ModernBERT-base, lr: 5.0e-5, batch: 32, epochs: 5, max_len: 128, bf16: false}
@@ -41,6 +56,9 @@ transformer:                       # tüm URL Transformer'ları için ortak (§4
   lr_scheduler: linear
   eval_batch: 256
   logging_steps: 200
+  # v1: eval_loss 2. epoch'ta en düşük (0.083), 5. epoch'ta 0.094 -> hafif aşırı öğrenme. Erken durdurma + label smoothing.
+  early_stopping_patience: 1       # val_A PR-AUC 1 epoch iyileşmezse dur (en iyi checkpoint yüklenir)
+  label_smoothing: 0.05
 
 train:
   train_fraction: 1.0              # B planı: <1 ise train sınıf+grup tabakalı alt örneklenir; val/test küçültülmez (§8)
@@ -57,7 +75,7 @@ fusion:
   mlp: {hidden: 16, dropout: 0.1, lr: 1.0e-3, wd: 1.0e-4, batch: 256, epochs: 50, inner_val: 0.10, train_on: val_B}
 
 eval:
-  thresholds: [0.5, tuned_on_val_A]
+  thresholds: [0.5, tuned_on_val_A, fpr_on_val_A]   # tau_0.5 | tau_tuned (val_A max-F1) | tau_fpr (val_A'da FPR<=fpr_target)
   positive_class: 1                # malicious
   fpr_target: 0.01                 # Recall@FPR=1%
   bootstrap: {B: 1000, unit: etld1, ci: 0.95}

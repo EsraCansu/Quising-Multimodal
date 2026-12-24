@@ -10,13 +10,13 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 
 from ..config import load_cfg, set_seed
-from ..eval.metrics import best_f1_threshold, compute, report
+from ..eval.metrics import compute, report, tune_thresholds
 from .common import SPLITS, load_data, load_preds, save_preds, write_json
 
 
 def _fit_eval(cfg, name, seed, df, fit_fn):
     out = {"model": name, "seed": seed}
-    thr = None
+    thr = thr_f = None
     tr = df[df.split == "train"]
     clf, feat = fit_fn(tr)
     for sp in SPLITS:
@@ -29,8 +29,9 @@ def _fit_eval(cfg, name, seed, df, fit_fn):
         save_preds(cfg, name, seed, sp, d, lg)
         p = 1 / (1 + np.exp(-lg))
         if sp == "val_A":
-            thr = best_f1_threshold(d.label.values, p); out["tau_star"] = thr
-        out[sp] = report(d.label.values, p, thr, cfg["eval"]["fpr_target"])
+            thr, thr_f = tune_thresholds(d.label.values, p, cfg["eval"]["fpr_target"])
+            out["tau_star"], out["tau_fpr"] = thr, thr_f
+        out[sp] = report(d.label.values, p, thr, cfg["eval"]["fpr_target"], thr_f)
     write_json(cfg["_paths"].metrics / f"{name}_s{seed}.json", out)
     return out
 

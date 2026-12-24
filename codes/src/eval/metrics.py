@@ -10,6 +10,24 @@ def best_f1_threshold(y, p):
     return float(ts[int(np.argmax(f))])
 
 
+def threshold_at_fpr(y, p, target=0.01):
+    """val_A'da FPR <= target koşulunu sağlayan EN KÜÇÜK eşik (= o FPR'da en yüksek recall).
+    F1-maks eşik zayıf modellerde dejenere olabiliyor (ör. K1/K2'de her şeyi pozitif diyip FPR=1.0);
+    güvenlik senaryosu için asıl işletme eşiği budur."""
+    y, p = np.asarray(y).astype(int), np.asarray(p, dtype=float)
+    neg = np.sort(p[y == 0])[::-1]
+    if len(neg) == 0:
+        return 0.5
+    k = int(np.floor(target * len(neg)))               # en fazla k negatif eşiğin üstünde kalabilir
+    t = neg[k] if k < len(neg) else neg[-1]
+    return float(np.nextafter(t, np.inf))               # p >= t: t'ye eşit negatifler dışarıda kalsın
+
+
+def tune_thresholds(y, p, fpr_target=0.01):
+    """(tau_tuned: val_A max-F1, tau_fpr: val_A'da FPR<=fpr_target)."""
+    return best_f1_threshold(y, p), threshold_at_fpr(y, p, fpr_target)
+
+
 def recall_at_fpr(y, p, target=0.01):
     fpr, tpr, _ = roc_curve(y, p)
     ok = fpr <= target
@@ -36,9 +54,20 @@ def compute(y, p, thr=0.5, fpr_target=0.01):
     }
 
 
-def report(y, p, thr_tuned, fpr_target=0.01):
-    """İki eşik: tau=0.5 ve val_A'da seçilen tau*."""
-    return {"tau_0.5": compute(y, p, 0.5, fpr_target), "tau_tuned": compute(y, p, thr_tuned, fpr_target)}
+def report(y, p, thr_tuned, fpr_target=0.01, thr_fpr=None):
+    """Eşikler: tau=0.5, val_A'da seçilen tau* (max-F1) ve (verilirse) val_A'da FPR<=hedef eşiği tau_fpr."""
+    r = {"tau_0.5": compute(y, p, 0.5, fpr_target), "tau_tuned": compute(y, p, thr_tuned, fpr_target)}
+    if thr_fpr is not None:
+        r["tau_fpr"] = compute(y, p, thr_fpr, fpr_target)
+    return r
+
+
+def eval_splits(y_by_split, p_by_split, fpr_target=0.01, tune_on="val_A"):
+    """Tüm kümeleri raporlar; eşikler yalnızca tune_on kümesinde seçilir (test HİÇ kullanılmaz).
+    Döner: (rapor sözlüğü, tau_tuned, tau_fpr)."""
+    t1, t2 = tune_thresholds(y_by_split[tune_on], p_by_split[tune_on], fpr_target)
+    out = {sp: report(y_by_split[sp], p_by_split[sp], t1, fpr_target, t2) for sp in y_by_split}
+    return out, t1, t2
 
 
 def sigmoid(z):

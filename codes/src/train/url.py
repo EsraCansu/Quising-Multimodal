@@ -8,10 +8,10 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 from sklearn.metrics import average_precision_score
-from transformers import DataCollatorWithPadding, Trainer, TrainingArguments
+from transformers import DataCollatorWithPadding, EarlyStoppingCallback, Trainer, TrainingArguments
 
 from ..config import load_cfg, set_seed
-from ..eval.metrics import best_f1_threshold, report
+from ..eval.metrics import report, tune_thresholds
 from .common import SPLITS, Timer, load_data, load_seq_classifier, load_tokenizer, save_preds, write_json
 
 
@@ -51,8 +51,9 @@ def main(a):
     P = cfg["_paths"]
     mc, tc = cfg["models"][a.model], cfg["transformer"]
     col = a.column or cfg["data"]["url_column"]
-    name = a.model + ("" if col == cfg["data"]["url_column"] and a.split == "group" else
-                      ("_k3" if col == "url_noscheme" else "") + ("" if a.split == "group" else "_rand"))
+    # Ad: ana sütun -> <model>; url_noscheme -> _k3; başka bir sütun -> _<sütun> (v1'de url_text ana modelin üzerine yazıyordu)
+    suffix = "" if col == cfg["data"]["url_column"] else ("_k3" if col == "url_noscheme" else f"_{col}")
+    name = a.model + suffix + ("" if a.split == "group" else "_rand")
     set_seed(a.seed, cfg["train"]["deterministic"])
     cuda = torch.cuda.is_available()
 
@@ -71,27 +72,39 @@ def main(a):
     ck_dir = P.ckpt / f"{name}_s{a.seed}"
     ck_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy(cfg["_path"], ck_dir / "config.yaml")
+ # warmup_ratio -> warmup_steps (transformers 5.x'te warmup_ratio kaldirildi)
+    steps_per_epoch = -(-len(tr) // mc["batch"])            # ceil(n_train / batch)
+    total_steps = steps_per_epoch * int(a.epochs or mc["epochs"])
+    warmup_steps = int(tc["warmup_ratio"] * total_steps)
+
     args = TrainingArguments(
         output_dir=str(ck_dir / "trainer"), learning_rate=mc["lr"],
         per_device_train_batch_size=mc["batch"], per_device_eval_batch_size=tc["eval_batch"],
         num_train_epochs=a.epochs or mc["epochs"], weight_decay=tc["weight_decay"],
-        warmup_ratio=tc["warmup_ratio"], lr_scheduler_type=tc["lr_scheduler"],
+        warmup_steps=warmup_steps, lr_scheduler_type=tc["lr_scheduler"],
         eval_strategy="epoch", save_strategy="epoch", load_best_model_at_end=True,
         metric_for_best_model="pr_auc", greater_is_better=True, save_total_limit=2, seed=a.seed,
-        logging_steps=tc["logging_steps"], report_to=["tensorboard"], logging_dir=str(P.tb / f"{name}_s{a.seed}"),
+        logging_steps=tc["logging_steps"], report_to=["tensorboard"],
         fp16=cuda and not mc["bf16"], bf16=cuda and mc["bf16"],
         dataloader_num_workers=0 if a.workers is None else a.workers, use_cpu=not cuda,
+        label_smoothing_factor=float(tc.get("label_smoothing", 0.0)),
     )
+    # v1: eval_loss 2. epoch'tan sonra artıyordu (0.083 -> 0.094). val_A PR-AUC iyileşmeyince dur; en iyi checkpoint yüklenir.
+    cbs = [EarlyStoppingCallback(early_stopping_patience=int(tc["early_stopping_patience"]))] \
+        if tc.get("early_stopping_patience") else []
     trainer = Trainer(model=model, args=args, train_dataset=to_ds(tok, tr, col, mc["max_len"]),
                       eval_dataset=to_ds(tok, va, col, mc["max_len"]), compute_metrics=metrics_fn,
-                      data_collator=DataCollatorWithPadding(tok))
+                      data_collator=DataCollatorWithPadding(tok), callbacks=cbs)
     with Timer() as T:
         trainer.train()
     trainer.save_model(str(ck_dir / "best"))
     tok.save_pretrained(str(ck_dir / "best"))
 
-    out = {"model": name, "seed": a.seed, "train_sec": T.s, "n_train": len(tr), "token_p99": p99, "column": col}
-    thr = None
+    out = {"model": name, "seed": a.seed, "train_sec": T.s, "n_train": len(tr), "token_p99": p99, "column": col,
+           "eval_history": [{k: v for k, v in h.items() if k in ("epoch", "eval_loss", "eval_pr_auc")}
+                            for h in trainer.state.log_history if "eval_loss" in h],
+           "best_checkpoint": trainer.state.best_model_checkpoint}
+    thr = thr_f = None
     for sp in SPLITS:
         d = df[df.split == sp]
         with Timer() as TI:
@@ -100,8 +113,9 @@ def main(a):
         save_preds(cfg, name, a.seed, sp, d, lg)
         p = 1 / (1 + np.exp(-lg))
         if sp == "val_A":
-            thr = best_f1_threshold(d.label.values, p); out["tau_star"] = thr
-        out[sp] = report(d.label.values, p, thr, cfg["eval"]["fpr_target"]); out[sp]["infer_sec"] = TI.s
+            thr, thr_f = tune_thresholds(d.label.values, p, cfg["eval"]["fpr_target"])
+            out["tau_star"], out["tau_fpr"] = thr, thr_f
+        out[sp] = report(d.label.values, p, thr, cfg["eval"]["fpr_target"], thr_f); out[sp]["infer_sec"] = TI.s
     write_json(P.metrics / f"{name}_s{a.seed}.json", out)
     print("test:", {k: round(v, 4) for k, v in out["test"]["tau_0.5"].items() if k in ("f1", "pr_auc", "fpr", "macro_f1")})
 

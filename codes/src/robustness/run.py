@@ -103,7 +103,7 @@ def main(a):
             for col, lab in [("decode_rate", "decode oranı"), ("img_only_f1", "yalnız-görüntü F1"), ("system_f1", "sistem F1")]:
                 a_.plot(d.level, d[col], marker="o", label=lab)
             a_.set_title(k); a_.set_ylim(0, 1.02)
-        ax[0].legend(fontsize=7); fig.tight_layout(); fig.savefig(P.figures / "e5_curves.png", dpi=120)
+        ax[0].legend(fontsize=7); fig.tight_layout(); fig.savefig(P.figures / f"e5_curves_{a.img}_s{seed}.png", dpi=120)
     except Exception as e:
         print("grafik atlandı:", e)
 

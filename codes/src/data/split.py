@@ -18,12 +18,28 @@ def _names(cfg):
     return m
 
 
+def large_groups(df, cfg):
+    """cfg.data.large_group.policy == 'train' ise >= min_size örnekli grupların kümesi (yalnızca train'e gider)."""
+    lg = cfg["data"].get("large_group") or {}
+    if lg.get("policy", "none") != "train":
+        return set()
+    vc = df[cfg["data"]["split"]["group"]].value_counts()
+    return set(vc[vc >= int(lg["min_size"])].index)
+
+
 def group_split(df, cfg):
     s = cfg["data"]["split"]
+    big = large_groups(df, cfg)
+    forced = df[s["group"]].isin(big).values             # dev gruplar: yalnızca train (hiç veri atılmaz)
+    rest = np.flatnonzero(~forced)
     sgkf = StratifiedGroupKFold(n_splits=s["n_folds"], shuffle=True, random_state=cfg["seed"])
-    fold = np.empty(len(df), dtype=np.int8)
-    for k, (_, te) in enumerate(sgkf.split(np.zeros(len(df)), df.label, groups=df[s["group"]])):
-        fold[te] = k
+    fold = np.full(len(df), -1, dtype=np.int16)
+    sub = df.iloc[rest]
+    for k, (_, te) in enumerate(sgkf.split(np.zeros(len(sub)), sub.label, groups=sub[s["group"]])):
+        fold[rest[te]] = k
+    if big:
+        print(f"dev gruplar (>= {cfg['data']['large_group']['min_size']} örnek) yalnızca train'e: {len(big)} grup, "
+              f"{int(forced.sum())} satır, pozitif oranı {df.label.values[forced].mean():.3f}")
     names = _names(cfg)
     return pd.Series([names.get(f, "train") for f in fold], index=df.index, name="split")
 
@@ -52,9 +68,12 @@ def check_split(df, split, strict_group=True):
     test_dom = set(parts["test"].etld1)
     leak = len(test_dom & set(parts["train"].etld1)) / max(len(test_dom), 1)
     stats = df.groupby(split)["label"].agg(["size", "mean"])
-    print(stats, f"\ntest alan adı train'de de var: %{100 * leak:.1f}")
-    rates = stats["mean"]
-    assert rates.max() - rates.min() <= 0.01 or len(df) < 5000, "sınıf oranı kümeler arasında ±1 puanı aşıyor"
+    top = {k: (parts[k].etld1.value_counts(normalize=True).head(1).round(4).to_dict()) for k in PARTS if len(parts[k])}
+    print(stats, f"\ntest alan adı train'de de var: %{100 * leak:.1f}", "\nen büyük grup payı:", top)
+    # val_A / val_B / test birbirleriyle kıyaslanabilir olmalı (±1 puan). Dev gruplar train'e zorlandığında train'in
+    # sınıf oranı bilinçli olarak farklı olabilir; bu yüzden train bu kontrole girmez, yalnızca raporlanır.
+    rates = stats["mean"].drop("train", errors="ignore")
+    assert rates.max() - rates.min() <= 0.01 or len(df) < 5000, "sınıf oranı val/test kümeleri arasında ±1 puanı aşıyor"
     return leak
 
 

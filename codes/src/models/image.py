@@ -34,15 +34,21 @@ def build_image_model(name, cfg=None, pretrained=True):
     w = (lambda e: e if pretrained else None)
     if name == "cnn3":
         return CNN3(tuple(mc.get("filters", (32, 64, 128))), mc.get("dropout", 0.5))
+    p = mc.get("dropout")          # None -> torchvision varsayılanı (mnv3s/effb0: 0.2, densenet121: yok)
     if name == "mnv3s":
         m = tvm.mobilenet_v3_small(weights=w(tvm.MobileNet_V3_Small_Weights.IMAGENET1K_V1))
         m.classifier[3] = nn.Linear(m.classifier[3].in_features, 1)
+        if p is not None:
+            m.classifier[2] = nn.Dropout(p)
     elif name == "effb0":
         m = tvm.efficientnet_b0(weights=w(tvm.EfficientNet_B0_Weights.IMAGENET1K_V1))
         m.classifier[1] = nn.Linear(m.classifier[1].in_features, 1)
+        if p is not None:
+            m.classifier[0] = nn.Dropout(p)
     elif name == "densenet121":
         m = tvm.densenet121(weights=w(tvm.DenseNet121_Weights.IMAGENET1K_V1))
-        m.classifier = nn.Linear(m.classifier.in_features, 1)
+        lin = nn.Linear(m.classifier.in_features, 1)
+        m.classifier = nn.Sequential(nn.Dropout(p), lin) if p else lin
     else:
         raise ValueError(name)
     return _Squeeze(m)
