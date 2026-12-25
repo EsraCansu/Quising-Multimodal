@@ -1,4 +1,6 @@
-"""Kısayol kontrol modelleri (§4.4): K1 (QR versiyonu), K2 (URL uzunluğu), K4 (versiyona göre tabakalı görüntü sonucu).
+"""Kısayol kontrol modelleri (§4.4): K1 (QR versiyonu), K2 (URL uzunluğu), K4 (versiyona göre tabakalı görüntü sonucu),
+K3-img (şemaya göre tabakalı sonuç: QR görüntüsü URL'nin "http(s)://" önekini de kodladığından görüntü modelleri
+şema artefaktını piksellerden okuyabilir; v2 tam koşuda CNN3 skoru had_scheme'i ROC 0.945 ile, etiketi 0.897 ile ayırıyordu).
 K3 (şemasız URL) için:  python -m src.train.url --model bert_tiny --column url_noscheme
 python -m src.train.controls [--k4-models cnn3 mnv3s]
 """
@@ -8,6 +10,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
 
 from ..config import load_cfg, set_seed
 from ..eval.metrics import compute, report, tune_thresholds
@@ -72,12 +75,33 @@ def main(a):
                 c = compute(g.label.values, g.p.values, 0.5, cfg["eval"]["fpr_target"])
                 rows[str(b)] = {"n": c["n"], "pos_rate": float(g.label.mean()), "f1": c["f1"], "pr_auc": c["pr_auc"]}
         res[f"K4_{m}"] = rows
+    # K3-img: şemaya göre tabakalı test sonucu (görüntü modelleri + karşılaştırma için URL modelleri)
+    te["had_scheme"] = te.had_scheme.astype(bool)
+    for m in list(dict.fromkeys(a.k4_models + a.scheme_models)):
+        try:
+            pr = load_preds(cfg, m, a.seed, "test").set_index("sample_id")
+        except FileNotFoundError:
+            continue
+        hs = te.had_scheme.reindex(pr.index)
+        pr = pr[hs.notna()]; hs = hs[hs.notna()].astype(bool)
+        row = {"roc_label": float(roc_auc_score(pr.label, pr.p)),
+               "roc_score_to_scheme": float(roc_auc_score(hs, pr.p)),      # skor şemayı etiketten iyi ayırıyorsa -> kısayol
+               "roc_scheme_only_to_label": float(roc_auc_score(pr.label, hs.astype(float)))}
+        for v, g in pr.groupby(hs.values):
+            if g.label.nunique() == 2:
+                c = compute(g.label.values, g.p.values, 0.5, cfg["eval"]["fpr_target"])
+                row["scheme" if v else "no_scheme"] = {"n": c["n"], "pos_rate": float(g.label.mean()), "roc_auc": c["roc_auc"],
+                                                       "pr_auc": c["pr_auc"], "f1": c["f1"], "fpr": c["fpr"]}
+        res[f"K3img_{m}"] = row
     write_json(cfg["_paths"].metrics / f"controls_s{a.seed}.json", res)
     for k, v in res.items():
         if k.startswith("K") and "test" in v:
             t = v["test"]["tau_0.5"]; print(k, f"F1={t['f1']:.4f} PR-AUC={t['pr_auc']:.4f}")
         elif k.startswith("K4"):
             print(k, {b: round(r["f1"], 3) for b, r in v.items()})
+        elif k.startswith("K3img"):
+            print(k, f"ROC(label)={v['roc_label']:.3f} ROC(skor->sema)={v['roc_score_to_scheme']:.3f}",
+                  " ".join(f"{g}:ROC={v[g]['roc_auc']:.3f}" for g in ("no_scheme", "scheme") if g in v))
 
 
 if __name__ == "__main__":
@@ -85,4 +109,6 @@ if __name__ == "__main__":
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--config", default=None)
     ap.add_argument("--k4-models", nargs="*", default=["cnn3", "mnv3s", "effb0"])
+    ap.add_argument("--scheme-models", nargs="*", default=["tfidf_lr", "bert_tiny"],
+                    help="K3-img tablosuna karşılaştırma için eklenecek URL modelleri (görüntü modelleri --k4-models'den gelir)")
     main(ap.parse_args())

@@ -51,6 +51,9 @@ def compute(y, p, thr=0.5, fpr_target=0.01):
         "recall_at_fpr": recall_at_fpr(y, p, fpr_target) if two else float("nan"),
         "macro_precision": float(mp), "macro_recall": float(mr), "macro_f1": float(mf),
         "tp": tp, "fp": fp, "tn": tn, "fn": fn,
+        # eşik tek sınıf tahmin ettiriyorsa (ör. K1/K2'de max-F1 eşiği her şeye "malicious" der: FPR=1, F1=2π/(1+π))
+        # eşiğe bağlı metrikler anlamsızdır -> özet tabloda N/A yazılır; yalnızca PR-AUC/ROC-AUC raporlanmalı
+        "degenerate": bool(tp + fp == 0 or tn + fn == 0),
     }
 
 

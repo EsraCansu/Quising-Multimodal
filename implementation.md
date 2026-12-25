@@ -1036,3 +1036,40 @@ powershell -ExecutionPolicy Bypass -File .\run_all.ps1 -Seeds 42,43,44 -RerunFro
 powershell -ExecutionPolicy Bypass -File .\run_all.ps1 -Seeds 42,43,44 -AugVariant   # (opsiyonel) artırma varyantı
 ```
 Bölme değiştiği için v1 sayıları v2 ile doğrudan kıyaslanamaz (test artık dev IP grubunu içermiyor; beklenen: test biraz düşer, val_A/val_B/test birbirine yaklaşır).
+
+## 18. v2 tam koşu (seed 424344) incelemesi sonrası düzeltmeler (2026-12-25) **[biz]**
+
+### 18.1 Bulgular
+| Bulgu | Kanıt (v2, test) | Durum |
+|---|---|---|
+| 3 seed yerine tek seed koştu | `-File` ile `-Seeds 42,43,44` tek metin geldi; `[int[]]` dönüşümü virgülleri binlik ayırıcı sayıp **424344** yaptı → `n_seeds=1`, std NaN | düzeltildi (`[string[]]` + elle ayrıştırma) |
+| Aşırı öğrenme | yok: cnn3 15. epoch train 0.36 / val 0.42 (hâlâ iyileşiyor); effb0 6. epoch'ta durdu (en iyi 4); mnv3s en iyi 5; BERT eval_loss 0.183–0.190 sabit | — |
+| Kümeler arası tutarlılık | tüm modellerde val_A/val_B/test F1 farkı < 2 puan (BERT val_B FPR 0.065 vs 0.043) | — |
+| Görüntü modelleri şema artefaktını okuyor | CNN3 skoru `had_scheme`'i ROC **0.945** ile, etiketi 0.897 ile ayırıyor; şemasız alt kümede ROC 0.79. Sınıflar arasında render farkı yok (sessiz bölge, gri oranı, keskinlik AUC 0.50–0.54) → fark kodlanan içerikte | K3-img kontrolü eklendi |
+| Füzyon katkısı yok | soft voting w\*=0 (w↑ → val_A PR-AUC monoton ↓) = BERT; LR stacker ΔF1 +0.0017 [0.0007, 0.0027] ama ΔPR-AUC −0.0020 [−0.0029, −0.0014], R@%1FPR 0.941→0.888 (eşik kayması); MLP ΔF1 GA 0'ı içeriyor | raporda yorum |
+| E5 çöküşü | decode oranı 1.0 iken CNN3 F1 blur σ=1 → 0.06, downscale 0.75 → 0.17; sistem eğrisi düz çünkü w\*=0; `-AugVariant` koşulmadı | aug varyantı ucuzlatıldı |
+| K1/K2 dejenere τ\* | FPR=1.0, F1=0.738 (= test pozitif oranı 0.585'in her-şey-pozitif F1'i) | özet tabloda N/A |
+| Overfit kontrolü "KALDI" | 256 örnek, mini-batch, dropout 0.5, 200 adım → 0.685. Kontrol zayıftı (hat değil): gerçek QR örnekleriyle CPU denemesinde 32 örnek/tam batch/dropout kapalı 300 adımda kayıp 0.006, doğruluk 1.0 | düzeltildi |
+
+### 18.2 Değişiklikler
+- **`run_all.ps1`:** `-Seeds` artık `[string[]]`; `42,43,44`, `"42 43 44"` biçimleri hem `-File` hem doğrudan çağrıda doğru ayrışır, seed listesi başta yazdırılır. `-AugVariant` yalnızca füzyon görüntü modeli (cnn3) ve ilk seed için artırmalı model eğitir. Özet: dejenere eşik satırları `degenerate=True` + eşiğe bağlı metrikler N/A; K3-img tablosu; E5 dosyaları yalnızca istenen seed'lerden; `results_summary.txt` UTF-8 (PS 5.1 `Tee-Object` UTF-16 yazıyordu).
+- **`src/eval/metrics.py`:** `compute()` çıktısına `degenerate` alanı.
+- **`src/train/controls.py`:** K3-img — görüntü modelleri (+ karşılaştırma için `tfidf_lr`, `bert_tiny`) için `roc_label`, `roc_score_to_scheme`, `roc_scheme_only_to_label` ve şemalı/şemasız alt kümelerde n, pozitif oran, ROC, PR-AUC, F1, FPR → `controls_s<seed>.json` içinde `K3img_<model>`. Yorum: `roc_score_to_scheme > roc_label` → model şemayı etiketten iyi ayırıyor (kısayol).
+- **`scripts/08_checks.py`:** GPU'da çalışır, ilerleme yazar; overfit testi 32 dengeli örnek, tam batch, dropout kapalı, 300 adım, eval-modu kaybı + doğruluk (`overfit_ok`: kayıp < 0.1 ve doğruluk ≥ 0.99).
+
+### 18.3 Koşu (lab PC, mevcut 424344 sonuçlarına ekleme)
+```powershell
+cd C:\esra\quising
+git pull
+# 1) eski v1 (_s42) çıktılarını arşive taşı (özet yalnızca istenen seed'leri okur ama rapor yazarken karışmasın)
+$o = "work\outputs"; $arc = "work\outputs_v1_s42"
+foreach ($d in "metrics", "preds", "figures") { New-Item -ItemType Directory -Force "$arc\$d" | Out-Null }
+Get-ChildItem "$o\metrics" -File | Where-Object { $_.BaseName -match '_s42$' } | Move-Item -Destination "$arc\metrics"
+Get-ChildItem "$o\preds"   -File | Where-Object { $_.BaseName -match '_s42_(val_A|val_B|test)$' } | Move-Item -Destination "$arc\preds"
+if (Test-Path "$o\figures\e5_curves.png") { Move-Item "$o\figures\e5_curves.png" "$arc\figures" }
+# 2) düzeltilen iki adım yeniden koşsun
+Remove-Item "work\_steps\07_checks.done", "work\_steps\11_controls_s424344.done" -ErrorAction SilentlyContinue
+# 3) 43 ve 44'ü ekle + artırmalı cnn3 (424344'ün biten adımları atlanır)
+powershell -ExecutionPolicy Bypass -File .\run_all.ps1 -Seeds 424344,43,44 -AugVariant
+```
+İlk satırda `Seed listesi: 424344, 43, 44` görülmelidir. Süre tahmini: seed başına ~6.5 saat (cnn3 2.5 + mnv3s 1 + effb0 2.2 + TF-IDF/BERT 0.8) × 2 + aug cnn3 ~2.5 saat + 07_checks/11_controls/E5-aug ~0.5 saat ≈ **16 saat**.
