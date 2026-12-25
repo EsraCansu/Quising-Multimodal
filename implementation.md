@@ -1057,19 +1057,23 @@ Bölme değiştiği için v1 sayıları v2 ile doğrudan kıyaslanamaz (test art
 - **`src/train/controls.py`:** K3-img — görüntü modelleri (+ karşılaştırma için `tfidf_lr`, `bert_tiny`) için `roc_label`, `roc_score_to_scheme`, `roc_scheme_only_to_label` ve şemalı/şemasız alt kümelerde n, pozitif oran, ROC, PR-AUC, F1, FPR → `controls_s<seed>.json` içinde `K3img_<model>`. Yorum: `roc_score_to_scheme > roc_label` → model şemayı etiketten iyi ayırıyor (kısayol).
 - **`scripts/08_checks.py`:** GPU'da çalışır, ilerleme yazar; overfit testi 32 dengeli örnek, tam batch, dropout kapalı, 300 adım, eval-modu kaybı + doğruluk (`overfit_ok`: kayıp < 0.1 ve doğruluk ≥ 0.99).
 
-### 18.3 Koşu (lab PC, mevcut 424344 sonuçlarına ekleme)
+### 18.3 Koşu (lab PC) — karar: tek seed, 42
+Ekip tek seed ile devam etmeye ve seed değerini 42 yapmaya karar verdi (2026-12-25). 424344 sonuçları geçerli bir koşudur ama
+rapordaki dosya adları ve metin seed 42'ye göre yazıldığından tüm model adımları seed 42 ile yeniden koşulur. Bölme, önbellek ve
+decode adımları değişmez (atlanır). 424344 çıktıları `work\outputs` içinde kalır; özet yalnızca istenen seed'i okur.
 ```powershell
 cd C:\esra\quising
 git pull
-# 1) eski v1 (_s42) çıktılarını arşive taşı (özet yalnızca istenen seed'leri okur ama rapor yazarken karışmasın)
+# 1) eski v1 (_s42) çıktılarını arşive taşı: yeni seed-42 koşusu aynı adları kullanacak
 $o = "work\outputs"; $arc = "work\outputs_v1_s42"
 foreach ($d in "metrics", "preds", "figures") { New-Item -ItemType Directory -Force "$arc\$d" | Out-Null }
 Get-ChildItem "$o\metrics" -File | Where-Object { $_.BaseName -match '_s42$' } | Move-Item -Destination "$arc\metrics"
 Get-ChildItem "$o\preds"   -File | Where-Object { $_.BaseName -match '_s42_(val_A|val_B|test)$' } | Move-Item -Destination "$arc\preds"
 if (Test-Path "$o\figures\e5_curves.png") { Move-Item "$o\figures\e5_curves.png" "$arc\figures" }
-# 2) düzeltilen iki adım yeniden koşsun
-Remove-Item "work\_steps\07_checks.done", "work\_steps\11_controls_s424344.done" -ErrorAction SilentlyContinue
-# 3) 43 ve 44'ü ekle + artırmalı cnn3 (424344'ün biten adımları atlanır)
-powershell -ExecutionPolicy Bypass -File .\run_all.ps1 -Seeds 424344,43,44 -AugVariant
+# 2) düzeltilen eğitim öncesi kontroller yeniden koşsun
+Remove-Item "work\_steps\07_checks.done" -ErrorAction SilentlyContinue
+# 3) seed 42 (varsayılan; -Seeds vermeye gerek yok) + artırmalı CNN3
+powershell -ExecutionPolicy Bypass -File .\run_all.ps1 -AugVariant
 ```
-İlk satırda `Seed listesi: 424344, 43, 44` görülmelidir. Süre tahmini: seed başına ~6.5 saat (cnn3 2.5 + mnv3s 1 + effb0 2.2 + TF-IDF/BERT 0.8) × 2 + aug cnn3 ~2.5 saat + 07_checks/11_controls/E5-aug ~0.5 saat ≈ **16 saat**.
+Log başında `Seed listesi: 42` görülmelidir. Süre tahmini ≈ 10.5 saat (cnn3 2.5 + mnv3s 1 + effb0 2.2 + TF-IDF/BERT 0.8 +
+K3/E4/E5 1.0 + artırmalı cnn3 ve E5'i ~3); `-AugVariant` olmadan ≈ 7.5 saat.
