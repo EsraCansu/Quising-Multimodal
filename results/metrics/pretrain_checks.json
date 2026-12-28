@@ -1,0 +1,17 @@
+{
+  "tensor": {
+    "min": 0.0,
+    "max": 1.0,
+    "mean": 0.6831992864608765,
+    "nan": false,
+    "blank_images": 0
+  },
+  "overfit_pos_rate": 0.5,
+  "overfit_final_loss": 0.6852800846099854,
+  "label_shuffle": {
+    "test_pr_auc": 0.5987669908052962,
+    "pos_rate": 0.5830000042915344
+  },
+  "token_p99": 59,
+  "shuffle_ok": true
+}
