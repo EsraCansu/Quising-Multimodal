@@ -33,3 +33,6 @@ work/interim/
 work/processed/
 work/outputs/ckpt/*/trainer/
 work/outputs/tb/
+
+# === work/ lab PC calisma klasoru; final sonuclar results/ altinda ===
+work/

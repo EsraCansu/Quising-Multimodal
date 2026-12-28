@@ -7,6 +7,7 @@ Instructor: Assoc. Prof. Dr. Halit Bakır. Students: Esra Cansu, Zeynep Özmen.
 
 - Full report: [Quishing_Network_Security_Report.docx](Quishing_Network_Security_Report.docx)
 - Implementation plan and change log (Turkish): [implementation.md](implementation.md)
+- All hyperparameters, data processing, augmentation, fusion weights and calibration (Turkish): [EXPERIMENT_DETAILS.md](EXPERIMENT_DETAILS.md)
 - Code and per-script usage: [codes/](codes/) ([codes/README.md](codes/README.md))
 - Results of the final run (seed 42): [results/](results/)
 
@@ -207,7 +208,7 @@ comparison is indicative only. Our lower scores are mainly due to the stricter d
 | `codes/` | Pipeline code (`scripts/`, `src/`, `configs/default.yaml`) |
 | `run_all.ps1` | One-command run of the whole pipeline on the lab PC |
 | `results/` | Final seed-42 metrics (JSON/CSV), summary and figures |
-| `work/` | Outputs of the earlier v1 run (old split, kept for reference) |
+| `EXPERIMENT_DETAILS.md` | Hyperparameters, data processing, fusion weights and calibration |
 | `implementation.md` | Detailed plan and change log (Turkish) |
 | `Quishing_Network_Security_Report.docx` | Course report |
 
